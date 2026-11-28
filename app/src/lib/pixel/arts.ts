@@ -1,6 +1,6 @@
 import type { Config, Kind } from "./types";
 import { hash } from "./rand";
-import { flameRole, rocketRole } from "./special";
+import { flameRole, globeOnAtRest, rocketRole } from "./special";
 
 type Pt = [number, number];
 export type ParamKey = "weight" | "density" | "scale";
@@ -854,6 +854,22 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
             return out;
         },
     },
+    globe: {
+        label: "Globe",
+        prim: () => ({}),
+        params: [],
+        // Circular outline with meridians, equator and rough continents at rest (ω = 0).
+        // Rotation is occupancy on the Globe rhythm (see globeDots).
+        mask: (c: Config) => {
+            const { cols, rows } = c;
+            const out = new Array<boolean>(cols * rows).fill(false);
+            for (let y = 0; y < rows; y++)
+                for (let x = 0; x < cols; x++)
+                    if (globeOnAtRest(x, y, cols, rows)) out[y * cols + x] = true;
+            return out;
+        },
+    },
+
 };
 
 const loaders: Art[] = Object.entries(loaderPrims).map(([id, v]) => ({
@@ -871,28 +887,184 @@ const bayer4 = [
     [3, 11, 1, 9],
     [15, 7, 13, 5],
 ];
+const bayer3 = [
+    [0, 7, 3],
+    [6, 5, 1],
+    [4, 2, 8],
+];
+const bayer2 = [
+    [0, 2],
+    [3, 1],
+];
 const mod = (a: number, n: number) => ((a % n) + n) % n;
+
+const gcd = (a: number, b: number): number => {
+    let x = Math.abs(a), y = Math.abs(b);
+    while (y) { const t = y; y = x % y; x = t; }
+    return x || 1;
+};
+
+/** Nearest positive divisor of `n` to `desired`. When distances tie, prefer the larger (so a period-6/12 motif snaps to 9, not 3). */
+export function snapPeriod(desired: number, n: number): number {
+    const want = Math.max(1, Math.round(desired));
+    if (n <= 1) return 1;
+    if (want <= 1) return 1;
+    if (n % want === 0) return want;
+    // Never snap to 1 (that collapses the motif to all-on / all-off); if n is prime the period is n itself.
+    let best = n;
+    let bestDist = Math.abs(n - want);
+    for (let p = 2; p < n; p++) {
+        if (n % p !== 0) continue;
+        const dist = Math.abs(p - want);
+        if (dist < bestDist || (dist === bestDist && p > best)) {
+            bestDist = dist;
+            best = p;
+        }
+    }
+    return best;
+}
+
+const wrapAbs = (i: number, n: number) => {
+    const d = mod(i, n);
+    return Math.min(d, n - d);
+};
+
+const ditherSize = (n: number) => {
+    if (n % 4 === 0) return 4;
+    if (n % 3 === 0) return 3;
+    if (n % 2 === 0) return 2;
+    return 1;
+};
+
+const ditherThresh = (x: number, y: number, c: Config): number => {
+    const px = ditherSize(c.cols);
+    const py = ditherSize(c.rows);
+    if (px === 4 && py === 4) return bayer4[mod(y, 4)][mod(x, 4)] / 16;
+    if (px === 3 && py === 3) return bayer3[mod(y, 3)][mod(x, 3)] / 9;
+    if (px === 2 && py === 2) return bayer2[mod(y, 2)][mod(x, 2)] / 4;
+    return hash(c.seed, mod(x, c.cols), mod(y, c.rows));
+};
+
+
+const hexLattice = (c: Config) => {
+    const want = c.scale + 1;
+    const px = snapPeriod(want, c.cols);
+    const wantShift = Math.max(1, Math.ceil(px / 3));
+    let best: { py: number; shift: number; dist: number } | null = null;
+    for (let py = 1; py <= c.rows; py++) {
+        if (c.rows % py !== 0) continue;
+        const courses = c.rows / py;
+        for (let shift = 0; shift < px; shift++) {
+            if ((courses * shift) % px !== 0) continue;
+            const dist = Math.abs(py - want) + 0.25 * Math.abs(shift - wantShift) + (shift === 0 ? 2.2 : 0);
+            if (!best || dist < best.dist || (dist === best.dist && py > best.py)) best = { py, shift, dist };
+        }
+    }
+    return best ?? { py: snapPeriod(want, c.rows), shift: 0 };
+};
 
 type PatFn = (x: number, y: number, c: Config) => boolean;
 const patterns: Record<string, { label: string; params: ParamKey[]; fn: PatFn }> = {
-    checker: { label: "Checker", params: ["scale"], fn: (x, y, c) => (Math.floor(x / c.scale) + Math.floor(y / c.scale)) % 2 === 0 },
-    "stripes-h": { label: "Stripes H", params: ["scale", "density"], fn: (_x, y, c) => { const p = c.scale * 2; return mod(y, p) < Math.max(1, Math.round(p * c.density)); } },
-    "stripes-v": { label: "Stripes V", params: ["scale", "density"], fn: (x, _y, c) => { const p = c.scale * 2; return mod(x, p) < Math.max(1, Math.round(p * c.density)); } },
-    "stripes-d": { label: "Stripes diagonal", params: ["scale", "density"], fn: (x, y, c) => { const p = c.scale * 2; return mod(x + y, p) < Math.max(1, Math.round(p * c.density)); } },
+    // Classic block checker when 2×scale divides both axes; otherwise a period-3
+    // 2-on 1-off diagonal checker (a 2-colour block checker cannot wrap on an odd grid).
+    checker: { label: "Checker", params: ["scale"], fn: (x, y, c) => {
+        const b = Math.max(1, c.scale);
+        if ((c.cols % (2 * b) === 0) && (c.rows % (2 * b) === 0)) {
+            return (Math.floor(x / b) + Math.floor(y / b)) % 2 === 0;
+        }
+        const p = snapPeriod(3, gcd(c.cols, c.rows));
+        if (p <= 2) return mod(x + y, 2) === 0;
+        return mod(x + y, p) !== 1;
+    } },
+    "stripes-h": { label: "Stripes H", params: ["scale", "density"], fn: (_x, y, c) => {
+        const p = snapPeriod(c.scale * 2, c.rows);
+        return mod(y, p) < Math.max(1, Math.round(p * c.density));
+    } },
+    "stripes-v": { label: "Stripes V", params: ["scale", "density"], fn: (x, _y, c) => {
+        const p = snapPeriod(c.scale * 2, c.cols);
+        return mod(x, p) < Math.max(1, Math.round(p * c.density));
+    } },
+    "stripes-d": { label: "Stripes diagonal", params: ["scale", "density"], fn: (x, y, c) => {
+        const p = snapPeriod(c.scale * 2, gcd(c.cols, c.rows));
+        return mod(x + y, p) < Math.max(1, Math.round(p * c.density));
+    } },
+    // Unchanged: period scale+1 already divides the default 9×9.
     dots: { label: "Dot lattice", params: ["scale"], fn: (x, y, c) => { const p = c.scale + 1; return mod(x, p) === 0 && mod(y, p) === 0; } },
-    "dots-hex": { label: "Hex dots", params: ["scale"], fn: (x, y, c) => { const p = c.scale + 1; const r = Math.floor(y / p); return mod(y, p) === 0 && mod(x + (r % 2) * Math.ceil(p / 2), p) === 0; } },
-    bayer: { label: "Dither", params: ["density"], fn: (x, y, c) => bayer4[mod(y, 4)][mod(x, 4)] / 16 < c.density },
+    // Period-3 stagger (shifts 0,1,2) so the row offset wraps on a 9-row grid; was an even period-6 offset.
+    "dots-hex": { label: "Hex dots", params: ["scale"], fn: (x, y, c) => {
+        const px = snapPeriod(c.scale + 1, c.cols);
+        const { py, shift: step } = hexLattice(c);
+        const r = Math.floor(y / py);
+        return mod(y, py) === 0 && mod(x + r * step, px) === 0;
+    } },
+    bayer: { label: "Dither", params: ["density"], fn: (x, y, c) => ditherThresh(x, y, c) < c.density },
+    // Unchanged: hash is already periodic in the current grid (v2.33).
     noise: { label: "Noise", params: ["density"], fn: (x, y, c) => hash(c.seed, mod(x, c.cols), mod(y, c.rows)) < c.density },
-    gradient: { label: "Dither gradient", params: [], fn: (x, y, c) => bayer4[mod(y, 4)][mod(x, 4)] / 16 + 0.03 < x / Math.max(1, c.cols - 1) },
-    vignette: { label: "Vignette", params: [], fn: (x, y, c) => { const dx = (x + 0.5 - c.cols / 2) / (c.cols / 2); const dy = (y + 0.5 - c.rows / 2) / (c.rows / 2); return bayer4[mod(y, 4)][mod(x, 4)] / 16 + 0.03 < Math.min(1, Math.hypot(dx, dy)); } },
-    "plus-grid": { label: "Plus grid", params: ["scale"], fn: (x, y, c) => { const p = c.scale + 3; const a = mod(x, p); const b = mod(y, p); return (a === 1 && b <= 2) || (b === 1 && a <= 2); } },
-    zigzag: { label: "Zigzag", params: ["scale", "weight"], fn: (x, y, c) => { const s = c.scale + 1; const tw = Math.abs(mod(x, s * 2) - s); return mod(y + tw, s * 2 + 2) < Math.max(1, c.weight); } },
-    waves: { label: "Waves", params: ["scale", "weight"], fn: (x, y, c) => { const A = c.scale; const P = 4 * c.scale + 4; return mod(Math.round(y - A * Math.sin((x * Math.PI * 2) / P)), P / 2 + 2) < Math.max(1, c.weight); } },
-    bricks: { label: "Bricks", params: ["scale"], fn: (x, y, c) => { const h = c.scale + 1; const w = h * 2 + 1; const r = Math.floor(y / h); return mod(y, h) === 0 || mod(x + (r % 2) * Math.ceil(w / 2), w) === 0; } },
-    squares: { label: "Squares", params: ["scale"], fn: (x, y, c) => { const d = Math.max(Math.abs(x - Math.floor(c.cols / 2)), Math.abs(y - Math.floor(c.rows / 2))); return mod(d, c.scale * 2) < c.scale; } },
-    diamonds: { label: "Diamonds", params: ["scale", "weight"], fn: (x, y, c) => { const d = Math.abs(x - Math.floor(c.cols / 2)) + Math.abs(y - Math.floor(c.rows / 2)); return mod(d, c.scale + 2) < Math.max(1, c.weight); } },
-    rings: { label: "Rings", params: ["scale"], fn: (x, y, c) => { const d = Math.hypot(x - Math.floor(c.cols / 2), y - Math.floor(c.rows / 2)); return mod(Math.round(d), c.scale * 2) < c.scale; } },
-    crosshatch: { label: "Crosshatch", params: ["scale"], fn: (x, y, c) => { const p = c.scale + 2; return mod(x + y, p) === 0 || mod(x - y, p) === 0; } },
+    // Periodic cosine (dark at the wrap, bright in the middle) plus a wrapping dither, so edges match.
+    gradient: { label: "Dither gradient", params: [], fn: (x, y, c) => {
+        const wave = 0.5 - 0.5 * Math.cos((Math.PI * 2 * (x + 0.5)) / Math.max(1, c.cols));
+        return ditherThresh(x, y, c) + 0.03 < wave;
+    } },
+    // Separable cosine window, dark at every edge, so a tiled copy is a repeating vignette unit with matching edges.
+    vignette: { label: "Vignette", params: [], fn: (x, y, c) => {
+        const vx = 0.5 - 0.5 * Math.cos((Math.PI * 2 * (x + 0.5)) / Math.max(1, c.cols));
+        const vy = 0.5 - 0.5 * Math.cos((Math.PI * 2 * (y + 0.5)) / Math.max(1, c.rows));
+        return ditherThresh(x, y, c) + 0.03 < vx * vy;
+    } },
+    "plus-grid": { label: "Plus grid", params: ["scale"], fn: (x, y, c) => {
+        const p = snapPeriod(c.scale + 3, gcd(c.cols, c.rows));
+        const a = mod(x, p);
+        const b = mod(y, p);
+        const mid = Math.floor(p / 2);
+        return a === mid || b === mid;
+    } },
+    zigzag: { label: "Zigzag", params: ["scale", "weight"], fn: (x, y, c) => {
+        const Px = snapPeriod((c.scale + 1) * 2, c.cols);
+        const Py = snapPeriod((c.scale + 1) * 2 + 2, c.rows);
+        const t = mod(x, Px);
+        const tw = t <= Px / 2 ? t : Px - t;
+        const mid = Math.floor(Py / 2);
+        return mod(y - mid + tw, Py) < Math.max(1, c.weight);
+    } },
+    waves: { label: "Waves", params: ["scale", "weight"], fn: (x, y, c) => {
+        const Px = snapPeriod(4 * c.scale + 4, c.cols);
+        const Py = snapPeriod(2 * c.scale + 4, c.rows);
+        const A = Math.min(c.scale, Math.max(1, Math.floor((Py - 2) / 2)));
+        const mid = Math.floor(Py / 2);
+        return mod(Math.round(y - mid - A * Math.sin((x * Math.PI * 2) / Px)), Py) < Math.max(1, c.weight);
+    } },
+    bricks: { label: "Bricks", params: ["scale"], fn: (x, y, c) => {
+        const h = snapPeriod(c.scale + 1, c.rows);
+        const w = snapPeriod((c.scale + 1) * 2 + 1, c.cols);
+        const r = Math.floor(y / h);
+        const courses = Math.max(1, Math.floor(c.rows / h));
+        const shift = (courses % 2 === 0)
+            ? Math.ceil(w / 2) * (r % 2)
+            : Math.round(w / courses) * (r % courses);
+        return mod(y, h) === 0 || mod(x + shift, w) === 0;
+    } },
+    // Toroidal Chebyshev / Manhattan / hypot distance so the motif continues across the wrap.
+    squares: { label: "Squares", params: ["scale"], fn: (x, y, c) => {
+        const d = Math.max(wrapAbs(x - Math.floor(c.cols / 2), c.cols), wrapAbs(y - Math.floor(c.rows / 2), c.rows));
+        const p = snapPeriod(c.scale * 2, gcd(c.cols, c.rows));
+        return mod(d, p) < Math.min(c.scale, Math.max(1, Math.floor(p / 2)));
+    } },
+    diamonds: { label: "Diamonds", params: ["scale", "weight"], fn: (x, y, c) => {
+        const d = wrapAbs(x - Math.floor(c.cols / 2), c.cols) + wrapAbs(y - Math.floor(c.rows / 2), c.rows);
+        const p = snapPeriod(c.scale + 2, gcd(c.cols, c.rows));
+        return mod(d, p) < Math.max(1, Math.min(c.weight, Math.max(1, Math.floor(p / 2))));
+    } },
+    rings: { label: "Rings", params: ["scale"], fn: (x, y, c) => {
+        const dx = wrapAbs(x - Math.floor(c.cols / 2), c.cols);
+        const dy = wrapAbs(y - Math.floor(c.rows / 2), c.rows);
+        const d = Math.round(Math.hypot(dx, dy));
+        const p = snapPeriod(c.scale * 2, gcd(c.cols, c.rows));
+        return mod(d, p) < Math.min(c.scale, Math.max(1, Math.floor(p / 2)));
+    } },
+    crosshatch: { label: "Crosshatch", params: ["scale"], fn: (x, y, c) => {
+        const p = snapPeriod(c.scale + 2, gcd(c.cols, c.rows));
+        return mod(x + y, p) === 0 || mod(x - y, p) === 0;
+    } },
 };
 
 const patternArts: Art[] = Object.entries(patterns).map(([id, v]) => ({

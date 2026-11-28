@@ -2,9 +2,28 @@
 - Source: /workspace/pixel-lab/app  (Vite + React + TS + Untitled UI)
 - Tests: /workspace/pixel-lab/tools  (verify.cjs = export round-trip, ui-test.cjs = UI/library/clipboard, sheet.cjs = loader contact sheet). Rebuild lib bundle first: npx esbuild lib-entry.ts --bundle --platform=node --format=cjs --outfile=lib.cjs
 - Screenshots: /workspace/pixel-lab/screenshots
-- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_3a8KXcjY2M5uPMD1fdE3m894aZMN)
+- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_9cQMRyKGFN8tMGayXgUk6nvKsDVb)
 - Redeploy: npm run build in app/, then create_deployment with $file: refs (max 4 symbolic args per call; inline vercel.json rewrite).
-- Not on GitHub.
+- GitHub: private repo https://github.com/digitalunknown/pixel-lab (main). Vercel Git is not connected yet (Peter still needs to click Connect on the project Git settings).
+
+## v2.34 — Pattern wrap at 9×9, Globe loader (Peter t310u, t311u)
+- Every pattern now tiles seamlessly at the default 9×9 (and is periodic in the current grid size, so other sizes wrap when possible). Dot lattice and Noise were already wrapping and were left unchanged. Animations wrap too: the tiled preview uses a periodic phase so a wave continues across the 9-cell boundary.
+- What changed per pattern (at default scale 2 / density 0.5 / weight 1):
+  - Checker: a 2-colour block checker cannot wrap on an odd grid, so this is a period-3 2-on 1-off diagonal checker (`(x+y) mod 3 ≠ 1`). On even grids where 2×scale divides both axes, the classic block checker is kept.
+  - Stripes H/V: period snapped from 4 to 3 (2 on, 1 off).
+  - Stripes diagonal: slope 1, period 3, wraps mod 9.
+  - Hex dots: period-3 staggered rows (shifts 0, 1, 2) instead of an even period-6 offset.
+  - Dither: 3×3 ordered dither when 4 does not divide the grid (was a 4×4 Bayer).
+  - Plus grid: period 5 snapped to 3, a plus through the middle of each 3-cell.
+  - Zigzag / Waves: period 6/12 snapped to 9 (one motif per tile, centred so the stroke is visible). The stroke steps one row at the wrap because 9 is odd.
+  - Bricks: mortar period 7 snapped to 9; three courses use a third-bond offset (0, 3, 6) so the running bond closes on an odd number of courses.
+  - Crosshatch: period 4 snapped to 3.
+  - Dither gradient: left-to-right ramp replaced by a periodic cosine (dark at both edges, bright in the middle) plus a wrapping dither, so edges match.
+  - Vignette: separable cosine window, dark at every edge, so a tiled copy is a repeating vignette unit with matching edges.
+  - Squares / Diamonds / Rings: distance to centre is now toroidal (wraps), so the motif continues across the tile edge as a repeating unit.
+- Globe is a new loader on the Loaders tab (not More). A 9×9 circular outline with an equator and three meridians that scroll around the sphere, foreshortened at the limbs, plus dim continent bands. Occupancy only, three shared curves, customisable palette and motion (default is the Globe spin, linear, 2.8s). Switching motion to Breathe (etc.) keeps the still disc.
+- Tests: tools/ui-test-v234.cjs. Sheets: /workspace/pixel-lab/review/v234/patterns-wrap-contact.png, globe-frames.png.
+- Deployed dpl_9cQMRyKGFN8tMGayXgUk6nvKsDVb (production) -> https://pixel-lab-taupe.vercel.app  assets index-C-zDjMf2.js / index-CueYFXz-.css / preview-worker-Bhx_59Ws.js
 
 ## v2.33 — Full-bleed tiled preview, seamless pitch (Peter t306u, t307u)
 - Preview tile now fills the entire preview area edge to edge on desktop and mobile (a wide rectangle on a 1440 layout, not a padded centered square). Partial tiles clip at the edges.

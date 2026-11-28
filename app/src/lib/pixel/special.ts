@@ -677,3 +677,103 @@ export function rocketDots(cfg: Config, easing: Easing): SpecialDot[] {
     }
     return out;
 }
+
+/** Spinning globe (Loaders tab). Occupancy only: outline, equator, meridians and land rotate in place. */
+export const isGlobe = (c: Pick<Config, "art" | "rhythm">) => c.art === "globe" && c.rhythm === "globe";
+
+export type GlobeRole = "outline" | "equator" | "interior";
+export type GlobeHit = { role: GlobeRole; lon: number; lat: number };
+
+const angMod = (a: number, period: number) => {
+    const m = ((a % period) + period) % period;
+    return Math.min(m, period - m);
+};
+
+/** Camera-space sample of the orthographic sphere, or null outside the disc. `omega` is unused for geometry (rotation is phase). */
+export function globeHit(gx: number, gy: number, cols: number, rows: number): GlobeHit | null {
+    const cx = (cols - 1) / 2;
+    const cy = (rows - 1) / 2;
+    const R = Math.min(cx, cy) + 0.05;
+    const dx = gx - cx;
+    const dy = cy - gy;
+    const d = Math.hypot(dx, dy);
+    if (d > R) return null;
+    const z = Math.sqrt(Math.max(0, R * R - dx * dx - dy * dy));
+    const lon = Math.atan2(dx, z);
+    const lat = Math.asin(Math.max(-1, Math.min(1, dy / R)));
+    const outlineW = Math.max(0.75, R * 0.21);
+    if (d > R - outlineW) return { role: "outline", lon, lat };
+    if (Math.abs(lat) < 0.22) return { role: "equator", lon, lat };
+    return { role: "interior", lon, lat };
+}
+
+export function globeMeridian(lon: number, omega = 0, nMer = 3, halfWidth = 0.2) {
+    return angMod(lon - omega, (Math.PI * 2) / nMer) < halfWidth;
+}
+
+const wrapPi = (a: number) => {
+    let x = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    return x;
+};
+
+/** Still-frame occupancy at rest (ω = 0): outline, equator, meridians and two continent blobs. */
+export function globeOnAtRest(gx: number, gy: number, cols: number, rows: number): boolean {
+    const h = globeHit(gx, gy, cols, rows);
+    if (!h) return false;
+    if (h.role === "outline" || h.role === "equator") return true;
+    if (globeMeridian(h.lon, 0)) return true;
+    const lon = h.lon;
+    const lat = h.lat;
+    return (Math.abs(wrapPi(lon - 0.4)) < 0.5 && lat > -0.55 && lat < 0.65)
+        || (Math.abs(wrapPi(lon + 1.3)) < 0.45 && lat > -0.45 && lat < 0.55);
+}
+
+const ptsToStops = (pts: [number, number][], floor: number, easing: Easing): Stop[] => {
+    const out: Stop[] = pts.map(([t, o]) => {
+        let v = Math.max(floor, Math.min(1, o));
+        if (easing === "steps") v = Math.round(v * 3) / 3;
+        return { t, o: r3(v) };
+    });
+    return out;
+};
+
+/** Three meridians per turn, plus two land lobes. Shared by every interior cell; phase is longitude. */
+const GLOBE_INTERIOR: [number, number][] = [
+    [0, 1], [0.07, 0.45], [0.18, 0.45], [0.24, 0.08],
+    [0.333, 1], [0.403, 0.08], [0.62, 0.08],
+    [0.666, 1], [0.74, 0.08], [0.79, 0.45], [0.88, 0.45], [0.93, 0.08],
+    [1, 1],
+];
+const GLOBE_EQUATOR: [number, number][] = [
+    [0, 1], [0.08, 0.45], [0.333, 1], [0.413, 0.45], [0.666, 1], [0.746, 0.45], [1, 1],
+];
+
+export function globeDots(cfg: Config, easing: Easing): SpecialDot[] {
+    const { cols, rows } = cfg;
+    const flip = cfg.direction === "left" || cfg.direction === "ccw" || cfg.direction === "up" || !!cfg.flipX;
+    const floor = cfg.floor;
+    const outline = ptsToStops([[0, 1], [1, 1]], 1, easing);
+    const equator = ptsToStops(GLOBE_EQUATOR, Math.max(floor, 0.45), easing);
+    const interior = ptsToStops(GLOBE_INTERIOR, floor, easing);
+    const palette = cfg.colors?.length ? cfg.colors : ["#ffffff"];
+    const fillFor = (h: GlobeHit, gx: number, gy: number): string | undefined => {
+        if (palette.length <= 1) return undefined;
+        if (cfg.colorMap === "scatter") return palette[Math.min(palette.length - 1, Math.floor(hash(cfg.seed + 23, gx, gy) * palette.length))];
+        const t = (h.lat + Math.PI / 2) / Math.PI;
+        const i = Math.min(palette.length - 1, Math.floor(t * palette.length));
+        return palette[i];
+    };
+    const out: SpecialDot[] = [];
+    for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+            const h = globeHit(gx, gy, cols, rows);
+            if (!h) continue;
+            const stops = h.role === "outline" ? outline : h.role === "equator" ? equator : interior;
+            let p = h.lon / (Math.PI * 2);
+            if (flip) p = -p;
+            out.push({ gx, gy, fill: fillFor(h, gx, gy), p: r3(((p % 1) + 1) % 1), stops });
+        }
+    }
+    return out;
+}
+

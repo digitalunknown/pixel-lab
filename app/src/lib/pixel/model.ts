@@ -1,7 +1,7 @@
 import { buildMask } from "./arts";
 import { hash } from "./rand";
 import { RHYTHM_BY_ID, barwaveOrigin, barwaveStops, fireworksStops, flyoutShift, flyoutStops, meterStops, sampleStops, taillightStops } from "./rhythms";
-import { flameDots, isColorLocked, isFlame, isPacman, isPond, isRocket, isUsFlag, pacmanDots, pondStops, rocketDots, usflagDots } from "./special";
+import { flameDots, globeDots, isColorLocked, isFlame, isGlobe, isPacman, isPond, isRocket, isUsFlag, pacmanDots, pondStops, rocketDots, usflagDots } from "./special";
 import type { Config, Dot, Model, Stop } from "./types";
 
 export const round = (n: number, d = 2) => {
@@ -365,7 +365,7 @@ export function buildModel(cfg: Config): Model {
         return d;
     });
 
-    const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : null;
+    const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : isGlobe(cfg) ? globeDots(cfg, cfg.easing) : null;
     if (special) {
         const cellAt = (gx: number, gy: number) => {
             const x = round(padPx + gx * cell + inset, 3);
@@ -397,13 +397,47 @@ export function buildModel(cfg: Config): Model {
     lit.sort((a, b) => order.get(`${a.p}|${a.m}|${a.fill ?? ""}|${a.ci ?? ""}`)! - order.get(`${b.p}|${b.m}|${b.fill ?? ""}|${b.ci ?? ""}`)!);
 
     const def = RHYTHM_BY_ID[cfg.rhythm];
-    const stops = cfg.rhythm === "meter" || cfg.rhythm === "barwave" || cfg.rhythm === "taillight" || flyout || cfg.rhythm === "fireworks" || isPacman(cfg) || isPond(cfg) || isUsFlag(cfg) || isFlame(cfg) || isRocket(cfg) ? (curves[0] ?? []) : def ? floorStops(sampleStops(def.pts, cfg.easing), cfg.floor) : [];
+    const stops = cfg.rhythm === "meter" || cfg.rhythm === "barwave" || cfg.rhythm === "taillight" || flyout || cfg.rhythm === "fireworks" || isPacman(cfg) || isPond(cfg) || isUsFlag(cfg) || isFlame(cfg) || isRocket(cfg) || isGlobe(cfg) ? (curves[0] ?? []) : def ? floorStops(sampleStops(def.pts, cfg.easing), cfg.floor) : [];
     const cornerR = cfg.dotShape === "rounded" ? round(cfg.dotSize * 0.28) : 0;
     const litKey = new Set(lit.map((d) => `${d.x},${d.y}`));
     // Flag, Rocket and Flame overlays sit on the shared 9×9 grid: every cell keeps a static off
     // dot underneath so unused (shifted-away or flickering) cells stay on-grid in the off colour.
     const off = (isUsFlag(cfg) || isRocket(cfg) || isFlame(cfg)) && cfg.showOff ? all : all.filter((c) => !litKey.has(`${c.x},${c.y}`));
     return { viewW, viewH, cell, padPx, inset, cellsX, cellsY, dotSize: cfg.dotSize, cornerR, lit, all, off, stops, curves, cfg };
+}
+
+
+/** Periodic phase for a tiled pattern field: p(x+cols,y) = p(x,y)+stagger (and same in y), so motion wraps with the art. */
+export function patternTilePhase(cfg: Config, gx: number, gy: number): number {
+    const cols = Math.max(1, cfg.cols);
+    const rows = Math.max(1, cfg.rows);
+    const wrapDelta = (i: number, n: number) => {
+        let d = ((i % n) + n) % n;
+        if (d > n / 2) d -= n;
+        return d;
+    };
+    let u = 0;
+    switch (cfg.direction) {
+        case "right": u = gx / cols; break;
+        case "left": u = -gx / cols; break;
+        case "down": u = gy / rows; break;
+        case "up": u = -gy / rows; break;
+        case "diagonal": u = gx / cols + gy / rows; break;
+        case "outward":
+        case "inward": {
+            const cx = (cols - 1) / 2;
+            const cy = (rows - 1) / 2;
+            const dx = wrapDelta(gx - cx, cols);
+            const dy = wrapDelta(gy - cy, rows);
+            const max = Math.hypot(cols / 2, rows / 2) || 1;
+            u = Math.hypot(dx, dy) / max;
+            if (cfg.direction === "inward") u = -u;
+            break;
+        }
+        default:
+            u = gx / cols + gy / rows;
+    }
+    return u * cfg.stagger;
 }
 
 /** Pitch and coverage for a preview-only tiled field. One tile period is `cols` cells at the same pitch as the single-tile preview (padding is not repeated). */

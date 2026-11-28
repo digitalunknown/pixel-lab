@@ -3,7 +3,7 @@
 // animation (`animation-delay: (p-1)*dur*m`). ONE layer of cells: every cell is filled exactly once per frame with a colour
 // blended between the off colour and its on colour; nothing is drawn under or over it (optional glow = a shadow of the cell itself).
 // It has no DOM dependencies, so it runs both on the main thread and inside a worker on an OffscreenCanvas.
-import { buildModel, glowAmount, tileGridMetrics } from "./model";
+import { buildModel, glowAmount, patternTilePhase, tileGridMetrics } from "./model";
 import { dotPathD, glowPeak, glowRadius } from "./svg";
 import type { Config, Model, Stop } from "./types";
 
@@ -124,7 +124,10 @@ export function buildTiledScene(cfg: Config, tilePxW: number, destW: number, des
             const y = gy * cell + inset;
             all.push({ x, y });
             const src = srcLit.get(`${wrap(gx, cfg.cols)},${wrap(gy, cfg.rows)}`);
-            if (src) lit.push({ x, y, p: src.p, m: src.m, fill: src.fill, ci: src.ci, overlay: src.overlay });
+            if (src) {
+                const wrapMotion = cfg.kind === "pattern" && !["none", "sparkle", "meter", "barwave", "taillight"].includes(cfg.rhythm);
+                lit.push({ x, y, p: wrapMotion ? patternTilePhase(cfg, gx, gy) : src.p, m: src.m, fill: src.fill, ci: src.ci, overlay: src.overlay });
+            }
             else if (cfg.showOff) off.push({ x, y });
         }
     }

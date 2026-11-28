@@ -50,6 +50,7 @@ export const RHYTHMS: RhythmDef[] = [
     { id: "usflag", label: "US Flag", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2.8, pts: [[0, 0], [1, 0]] },
     { id: "flame", label: "Flame", defaultDirection: "up", defaultStagger: 0, defaultDuration: 1.1, pts: [[0, 0], [1, 0]] },
     { id: "rocket", label: "Rocket", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2.8, pts: [[0, 0], [1, 0]] },
+    { id: "globe", label: "Globe", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2.8, pts: [[0, 0], [0.07, 0.7], [0.18, 0.7], [0.25, 0.1], [0.333, 1], [0.666, 1], [0.79, 0.7], [1, 0]] },
 ];
 
 /** Fly out loop: ease in, hold at rest, ease out. Sums to 1. */

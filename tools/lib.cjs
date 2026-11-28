@@ -129,6 +129,10 @@ __export(lib_entry_exports, {
   flyoutOffset: () => flyoutOffset,
   flyoutShift: () => flyoutShift,
   flyoutStops: () => flyoutStops,
+  globeDots: () => globeDots,
+  globeHit: () => globeHit,
+  globeMeridian: () => globeMeridian,
+  globeOnAtRest: () => globeOnAtRest,
   glowAmount: () => glowAmount,
   glowPeak: () => glowPeak,
   glowRadius: () => glowRadius,
@@ -140,6 +144,7 @@ __export(lib_entry_exports, {
   isColorLocked: () => isColorLocked,
   isFlame: () => isFlame,
   isFlyoutDir: () => isFlyoutDir,
+  isGlobe: () => isGlobe,
   isLegacy: () => isLegacy,
   isLegacySunset: () => isLegacySunset,
   isPacman: () => isPacman,
@@ -169,6 +174,7 @@ __export(lib_entry_exports, {
   pacmanDots: () => pacmanDots,
   paletteAt: () => paletteAt,
   pascal: () => pascal,
+  patternTilePhase: () => patternTilePhase,
   patternWraps: () => patternWraps,
   pondStops: () => pondStops,
   renderSvg: () => renderSvg,
@@ -184,6 +190,7 @@ __export(lib_entry_exports, {
   saveLibrary: () => saveLibrary,
   screenPitch: () => screenPitch,
   selectableRhythms: () => selectableRhythms,
+  snapPeriod: () => snapPeriod,
   stripRetiredFields: () => stripRetiredFields,
   svgDataUri: () => svgDataUri,
   svgParts: () => svgParts,
@@ -720,6 +727,103 @@ function rocketDots(cfg, easing) {
       if (rocketRole(gx, track.gy, cols, rows)) continue;
       const p = r3(((cols - 1 - gx) / (track.speed * Math.max(1, cols)) + track.phase) % 1);
       push(gx, track.gy, fill, curve, p);
+    }
+  }
+  return out;
+}
+var isGlobe = (c) => c.art === "globe" && c.rhythm === "globe";
+var angMod = (a, period) => {
+  const m = (a % period + period) % period;
+  return Math.min(m, period - m);
+};
+function globeHit(gx, gy, cols, rows) {
+  const cx = (cols - 1) / 2;
+  const cy = (rows - 1) / 2;
+  const R = Math.min(cx, cy) + 0.05;
+  const dx = gx - cx;
+  const dy = cy - gy;
+  const d = Math.hypot(dx, dy);
+  if (d > R) return null;
+  const z = Math.sqrt(Math.max(0, R * R - dx * dx - dy * dy));
+  const lon = Math.atan2(dx, z);
+  const lat = Math.asin(Math.max(-1, Math.min(1, dy / R)));
+  const outlineW = Math.max(0.75, R * 0.21);
+  if (d > R - outlineW) return { role: "outline", lon, lat };
+  if (Math.abs(lat) < 0.22) return { role: "equator", lon, lat };
+  return { role: "interior", lon, lat };
+}
+function globeMeridian(lon, omega = 0, nMer = 3, halfWidth = 0.2) {
+  return angMod(lon - omega, Math.PI * 2 / nMer) < halfWidth;
+}
+var wrapPi = (a) => {
+  let x = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return x;
+};
+function globeOnAtRest(gx, gy, cols, rows) {
+  const h = globeHit(gx, gy, cols, rows);
+  if (!h) return false;
+  if (h.role === "outline" || h.role === "equator") return true;
+  if (globeMeridian(h.lon, 0)) return true;
+  const lon = h.lon;
+  const lat = h.lat;
+  return Math.abs(wrapPi(lon - 0.4)) < 0.5 && lat > -0.55 && lat < 0.65 || Math.abs(wrapPi(lon + 1.3)) < 0.45 && lat > -0.45 && lat < 0.55;
+}
+var ptsToStops = (pts, floor, easing) => {
+  const out = pts.map(([t, o]) => {
+    let v = Math.max(floor, Math.min(1, o));
+    if (easing === "steps") v = Math.round(v * 3) / 3;
+    return { t, o: r3(v) };
+  });
+  return out;
+};
+var GLOBE_INTERIOR = [
+  [0, 1],
+  [0.07, 0.45],
+  [0.18, 0.45],
+  [0.24, 0.08],
+  [0.333, 1],
+  [0.403, 0.08],
+  [0.62, 0.08],
+  [0.666, 1],
+  [0.74, 0.08],
+  [0.79, 0.45],
+  [0.88, 0.45],
+  [0.93, 0.08],
+  [1, 1]
+];
+var GLOBE_EQUATOR = [
+  [0, 1],
+  [0.08, 0.45],
+  [0.333, 1],
+  [0.413, 0.45],
+  [0.666, 1],
+  [0.746, 0.45],
+  [1, 1]
+];
+function globeDots(cfg, easing) {
+  const { cols, rows } = cfg;
+  const flip = cfg.direction === "left" || cfg.direction === "ccw" || cfg.direction === "up" || !!cfg.flipX;
+  const floor = cfg.floor;
+  const outline = ptsToStops([[0, 1], [1, 1]], 1, easing);
+  const equator = ptsToStops(GLOBE_EQUATOR, Math.max(floor, 0.45), easing);
+  const interior = ptsToStops(GLOBE_INTERIOR, floor, easing);
+  const palette = cfg.colors?.length ? cfg.colors : ["#ffffff"];
+  const fillFor = (h, gx, gy) => {
+    if (palette.length <= 1) return void 0;
+    if (cfg.colorMap === "scatter") return palette[Math.min(palette.length - 1, Math.floor(hash(cfg.seed + 23, gx, gy) * palette.length))];
+    const t = (h.lat + Math.PI / 2) / Math.PI;
+    const i = Math.min(palette.length - 1, Math.floor(t * palette.length));
+    return palette[i];
+  };
+  const out = [];
+  for (let gy = 0; gy < rows; gy++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const h = globeHit(gx, gy, cols, rows);
+      if (!h) continue;
+      const stops = h.role === "outline" ? outline : h.role === "equator" ? equator : interior;
+      let p = h.lon / (Math.PI * 2);
+      if (flip) p = -p;
+      out.push({ gx, gy, fill: fillFor(h, gx, gy), p: r3((p % 1 + 1) % 1), stops });
     }
   }
   return out;
@@ -1543,6 +1647,21 @@ var loaderPrims = {
       }
       return out;
     }
+  },
+  globe: {
+    label: "Globe",
+    prim: () => ({}),
+    params: [],
+    // Circular outline with meridians, equator and rough continents at rest (ω = 0).
+    // Rotation is occupancy on the Globe rhythm (see globeDots).
+    mask: (c) => {
+      const { cols, rows } = c;
+      const out = new Array(cols * rows).fill(false);
+      for (let y = 0; y < rows; y++)
+        for (let x = 0; x < cols; x++)
+          if (globeOnAtRest(x, y, cols, rows)) out[y * cols + x] = true;
+      return out;
+    }
   }
 };
 var loaders = Object.entries(loaderPrims).map(([id, v]) => ({
@@ -1558,74 +1677,176 @@ var bayer4 = [
   [3, 11, 1, 9],
   [15, 7, 13, 5]
 ];
+var bayer3 = [
+  [0, 7, 3],
+  [6, 5, 1],
+  [4, 2, 8]
+];
+var bayer2 = [
+  [0, 2],
+  [3, 1]
+];
 var mod = (a, n4) => (a % n4 + n4) % n4;
+var gcd = (a, b) => {
+  let x = Math.abs(a), y = Math.abs(b);
+  while (y) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+};
+function snapPeriod(desired, n4) {
+  const want = Math.max(1, Math.round(desired));
+  if (n4 <= 1) return 1;
+  if (want <= 1) return 1;
+  if (n4 % want === 0) return want;
+  let best = n4;
+  let bestDist = Math.abs(n4 - want);
+  for (let p = 2; p < n4; p++) {
+    if (n4 % p !== 0) continue;
+    const dist = Math.abs(p - want);
+    if (dist < bestDist || dist === bestDist && p > best) {
+      bestDist = dist;
+      best = p;
+    }
+  }
+  return best;
+}
+var wrapAbs = (i, n4) => {
+  const d = mod(i, n4);
+  return Math.min(d, n4 - d);
+};
+var ditherSize = (n4) => {
+  if (n4 % 4 === 0) return 4;
+  if (n4 % 3 === 0) return 3;
+  if (n4 % 2 === 0) return 2;
+  return 1;
+};
+var ditherThresh = (x, y, c) => {
+  const px = ditherSize(c.cols);
+  const py = ditherSize(c.rows);
+  if (px === 4 && py === 4) return bayer4[mod(y, 4)][mod(x, 4)] / 16;
+  if (px === 3 && py === 3) return bayer3[mod(y, 3)][mod(x, 3)] / 9;
+  if (px === 2 && py === 2) return bayer2[mod(y, 2)][mod(x, 2)] / 4;
+  return hash(c.seed, mod(x, c.cols), mod(y, c.rows));
+};
+var hexLattice = (c) => {
+  const want = c.scale + 1;
+  const px = snapPeriod(want, c.cols);
+  const wantShift = Math.max(1, Math.ceil(px / 3));
+  let best = null;
+  for (let py = 1; py <= c.rows; py++) {
+    if (c.rows % py !== 0) continue;
+    const courses = c.rows / py;
+    for (let shift = 0; shift < px; shift++) {
+      if (courses * shift % px !== 0) continue;
+      const dist = Math.abs(py - want) + 0.25 * Math.abs(shift - wantShift) + (shift === 0 ? 2.2 : 0);
+      if (!best || dist < best.dist || dist === best.dist && py > best.py) best = { py, shift, dist };
+    }
+  }
+  return best ?? { py: snapPeriod(want, c.rows), shift: 0 };
+};
 var patterns = {
-  checker: { label: "Checker", params: ["scale"], fn: (x, y, c) => (Math.floor(x / c.scale) + Math.floor(y / c.scale)) % 2 === 0 },
+  // Classic block checker when 2×scale divides both axes; otherwise a period-3
+  // 2-on 1-off diagonal checker (a 2-colour block checker cannot wrap on an odd grid).
+  checker: { label: "Checker", params: ["scale"], fn: (x, y, c) => {
+    const b = Math.max(1, c.scale);
+    if (c.cols % (2 * b) === 0 && c.rows % (2 * b) === 0) {
+      return (Math.floor(x / b) + Math.floor(y / b)) % 2 === 0;
+    }
+    const p = snapPeriod(3, gcd(c.cols, c.rows));
+    if (p <= 2) return mod(x + y, 2) === 0;
+    return mod(x + y, p) !== 1;
+  } },
   "stripes-h": { label: "Stripes H", params: ["scale", "density"], fn: (_x, y, c) => {
-    const p = c.scale * 2;
+    const p = snapPeriod(c.scale * 2, c.rows);
     return mod(y, p) < Math.max(1, Math.round(p * c.density));
   } },
   "stripes-v": { label: "Stripes V", params: ["scale", "density"], fn: (x, _y, c) => {
-    const p = c.scale * 2;
+    const p = snapPeriod(c.scale * 2, c.cols);
     return mod(x, p) < Math.max(1, Math.round(p * c.density));
   } },
   "stripes-d": { label: "Stripes diagonal", params: ["scale", "density"], fn: (x, y, c) => {
-    const p = c.scale * 2;
+    const p = snapPeriod(c.scale * 2, gcd(c.cols, c.rows));
     return mod(x + y, p) < Math.max(1, Math.round(p * c.density));
   } },
+  // Unchanged: period scale+1 already divides the default 9×9.
   dots: { label: "Dot lattice", params: ["scale"], fn: (x, y, c) => {
     const p = c.scale + 1;
     return mod(x, p) === 0 && mod(y, p) === 0;
   } },
+  // Period-3 stagger (shifts 0,1,2) so the row offset wraps on a 9-row grid; was an even period-6 offset.
   "dots-hex": { label: "Hex dots", params: ["scale"], fn: (x, y, c) => {
-    const p = c.scale + 1;
-    const r = Math.floor(y / p);
-    return mod(y, p) === 0 && mod(x + r % 2 * Math.ceil(p / 2), p) === 0;
+    const px = snapPeriod(c.scale + 1, c.cols);
+    const { py, shift: step } = hexLattice(c);
+    const r = Math.floor(y / py);
+    return mod(y, py) === 0 && mod(x + r * step, px) === 0;
   } },
-  bayer: { label: "Dither", params: ["density"], fn: (x, y, c) => bayer4[mod(y, 4)][mod(x, 4)] / 16 < c.density },
+  bayer: { label: "Dither", params: ["density"], fn: (x, y, c) => ditherThresh(x, y, c) < c.density },
+  // Unchanged: hash is already periodic in the current grid (v2.33).
   noise: { label: "Noise", params: ["density"], fn: (x, y, c) => hash(c.seed, mod(x, c.cols), mod(y, c.rows)) < c.density },
-  gradient: { label: "Dither gradient", params: [], fn: (x, y, c) => bayer4[mod(y, 4)][mod(x, 4)] / 16 + 0.03 < x / Math.max(1, c.cols - 1) },
+  // Periodic cosine (dark at the wrap, bright in the middle) plus a wrapping dither, so edges match.
+  gradient: { label: "Dither gradient", params: [], fn: (x, y, c) => {
+    const wave = 0.5 - 0.5 * Math.cos(Math.PI * 2 * (x + 0.5) / Math.max(1, c.cols));
+    return ditherThresh(x, y, c) + 0.03 < wave;
+  } },
+  // Separable cosine window, dark at every edge, so a tiled copy is a repeating vignette unit with matching edges.
   vignette: { label: "Vignette", params: [], fn: (x, y, c) => {
-    const dx = (x + 0.5 - c.cols / 2) / (c.cols / 2);
-    const dy = (y + 0.5 - c.rows / 2) / (c.rows / 2);
-    return bayer4[mod(y, 4)][mod(x, 4)] / 16 + 0.03 < Math.min(1, Math.hypot(dx, dy));
+    const vx = 0.5 - 0.5 * Math.cos(Math.PI * 2 * (x + 0.5) / Math.max(1, c.cols));
+    const vy = 0.5 - 0.5 * Math.cos(Math.PI * 2 * (y + 0.5) / Math.max(1, c.rows));
+    return ditherThresh(x, y, c) + 0.03 < vx * vy;
   } },
   "plus-grid": { label: "Plus grid", params: ["scale"], fn: (x, y, c) => {
-    const p = c.scale + 3;
+    const p = snapPeriod(c.scale + 3, gcd(c.cols, c.rows));
     const a = mod(x, p);
     const b = mod(y, p);
-    return a === 1 && b <= 2 || b === 1 && a <= 2;
+    const mid = Math.floor(p / 2);
+    return a === mid || b === mid;
   } },
   zigzag: { label: "Zigzag", params: ["scale", "weight"], fn: (x, y, c) => {
-    const s = c.scale + 1;
-    const tw = Math.abs(mod(x, s * 2) - s);
-    return mod(y + tw, s * 2 + 2) < Math.max(1, c.weight);
+    const Px = snapPeriod((c.scale + 1) * 2, c.cols);
+    const Py = snapPeriod((c.scale + 1) * 2 + 2, c.rows);
+    const t = mod(x, Px);
+    const tw = t <= Px / 2 ? t : Px - t;
+    const mid = Math.floor(Py / 2);
+    return mod(y - mid + tw, Py) < Math.max(1, c.weight);
   } },
   waves: { label: "Waves", params: ["scale", "weight"], fn: (x, y, c) => {
-    const A = c.scale;
-    const P = 4 * c.scale + 4;
-    return mod(Math.round(y - A * Math.sin(x * Math.PI * 2 / P)), P / 2 + 2) < Math.max(1, c.weight);
+    const Px = snapPeriod(4 * c.scale + 4, c.cols);
+    const Py = snapPeriod(2 * c.scale + 4, c.rows);
+    const A = Math.min(c.scale, Math.max(1, Math.floor((Py - 2) / 2)));
+    const mid = Math.floor(Py / 2);
+    return mod(Math.round(y - mid - A * Math.sin(x * Math.PI * 2 / Px)), Py) < Math.max(1, c.weight);
   } },
   bricks: { label: "Bricks", params: ["scale"], fn: (x, y, c) => {
-    const h = c.scale + 1;
-    const w = h * 2 + 1;
+    const h = snapPeriod(c.scale + 1, c.rows);
+    const w = snapPeriod((c.scale + 1) * 2 + 1, c.cols);
     const r = Math.floor(y / h);
-    return mod(y, h) === 0 || mod(x + r % 2 * Math.ceil(w / 2), w) === 0;
+    const courses = Math.max(1, Math.floor(c.rows / h));
+    const shift = courses % 2 === 0 ? Math.ceil(w / 2) * (r % 2) : Math.round(w / courses) * (r % courses);
+    return mod(y, h) === 0 || mod(x + shift, w) === 0;
   } },
+  // Toroidal Chebyshev / Manhattan / hypot distance so the motif continues across the wrap.
   squares: { label: "Squares", params: ["scale"], fn: (x, y, c) => {
-    const d = Math.max(Math.abs(x - Math.floor(c.cols / 2)), Math.abs(y - Math.floor(c.rows / 2)));
-    return mod(d, c.scale * 2) < c.scale;
+    const d = Math.max(wrapAbs(x - Math.floor(c.cols / 2), c.cols), wrapAbs(y - Math.floor(c.rows / 2), c.rows));
+    const p = snapPeriod(c.scale * 2, gcd(c.cols, c.rows));
+    return mod(d, p) < Math.min(c.scale, Math.max(1, Math.floor(p / 2)));
   } },
   diamonds: { label: "Diamonds", params: ["scale", "weight"], fn: (x, y, c) => {
-    const d = Math.abs(x - Math.floor(c.cols / 2)) + Math.abs(y - Math.floor(c.rows / 2));
-    return mod(d, c.scale + 2) < Math.max(1, c.weight);
+    const d = wrapAbs(x - Math.floor(c.cols / 2), c.cols) + wrapAbs(y - Math.floor(c.rows / 2), c.rows);
+    const p = snapPeriod(c.scale + 2, gcd(c.cols, c.rows));
+    return mod(d, p) < Math.max(1, Math.min(c.weight, Math.max(1, Math.floor(p / 2))));
   } },
   rings: { label: "Rings", params: ["scale"], fn: (x, y, c) => {
-    const d = Math.hypot(x - Math.floor(c.cols / 2), y - Math.floor(c.rows / 2));
-    return mod(Math.round(d), c.scale * 2) < c.scale;
+    const dx = wrapAbs(x - Math.floor(c.cols / 2), c.cols);
+    const dy = wrapAbs(y - Math.floor(c.rows / 2), c.rows);
+    const d = Math.round(Math.hypot(dx, dy));
+    const p = snapPeriod(c.scale * 2, gcd(c.cols, c.rows));
+    return mod(d, p) < Math.min(c.scale, Math.max(1, Math.floor(p / 2)));
   } },
   crosshatch: { label: "Crosshatch", params: ["scale"], fn: (x, y, c) => {
-    const p = c.scale + 2;
+    const p = snapPeriod(c.scale + 2, gcd(c.cols, c.rows));
     return mod(x + y, p) === 0 || mod(x - y, p) === 0;
   } }
 };
@@ -1705,7 +1926,8 @@ var RHYTHMS = [
   { id: "pond", label: "Pond", defaultDirection: "outward", defaultStagger: 0, defaultDuration: 2.4, pts: [[0, 0], [1, 0]] },
   { id: "usflag", label: "US Flag", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2.8, pts: [[0, 0], [1, 0]] },
   { id: "flame", label: "Flame", defaultDirection: "up", defaultStagger: 0, defaultDuration: 1.1, pts: [[0, 0], [1, 0]] },
-  { id: "rocket", label: "Rocket", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2.8, pts: [[0, 0], [1, 0]] }
+  { id: "rocket", label: "Rocket", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2.8, pts: [[0, 0], [1, 0]] },
+  { id: "globe", label: "Globe", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2.8, pts: [[0, 0], [0.07, 0.7], [0.18, 0.7], [0.25, 0.1], [0.333, 1], [0.666, 1], [0.79, 0.7], [1, 0]] }
 ];
 var FLYOUT_ENTER = 0.35;
 var FLYOUT_HOLD = 0.3;
@@ -2309,7 +2531,7 @@ function buildModel(cfg) {
     }
     return d;
   });
-  const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : null;
+  const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : isGlobe(cfg) ? globeDots(cfg, cfg.easing) : null;
   if (special) {
     const cellAt = (gx, gy) => {
       const x = round(padPx + gx * cell + inset, 3);
@@ -2341,11 +2563,52 @@ function buildModel(cfg) {
   });
   lit.sort((a, b) => order.get(`${a.p}|${a.m}|${a.fill ?? ""}|${a.ci ?? ""}`) - order.get(`${b.p}|${b.m}|${b.fill ?? ""}|${b.ci ?? ""}`));
   const def = RHYTHM_BY_ID[cfg.rhythm];
-  const stops = cfg.rhythm === "meter" || cfg.rhythm === "barwave" || cfg.rhythm === "taillight" || flyout || cfg.rhythm === "fireworks" || isPacman(cfg) || isPond(cfg) || isUsFlag(cfg) || isFlame(cfg) || isRocket(cfg) ? curves[0] ?? [] : def ? floorStops(sampleStops(def.pts, cfg.easing), cfg.floor) : [];
+  const stops = cfg.rhythm === "meter" || cfg.rhythm === "barwave" || cfg.rhythm === "taillight" || flyout || cfg.rhythm === "fireworks" || isPacman(cfg) || isPond(cfg) || isUsFlag(cfg) || isFlame(cfg) || isRocket(cfg) || isGlobe(cfg) ? curves[0] ?? [] : def ? floorStops(sampleStops(def.pts, cfg.easing), cfg.floor) : [];
   const cornerR = cfg.dotShape === "rounded" ? round(cfg.dotSize * 0.28) : 0;
   const litKey = new Set(lit.map((d) => `${d.x},${d.y}`));
   const off = (isUsFlag(cfg) || isRocket(cfg) || isFlame(cfg)) && cfg.showOff ? all : all.filter((c) => !litKey.has(`${c.x},${c.y}`));
   return { viewW, viewH, cell, padPx, inset, cellsX, cellsY, dotSize: cfg.dotSize, cornerR, lit, all, off, stops, curves, cfg };
+}
+function patternTilePhase(cfg, gx, gy) {
+  const cols = Math.max(1, cfg.cols);
+  const rows = Math.max(1, cfg.rows);
+  const wrapDelta = (i, n4) => {
+    let d = (i % n4 + n4) % n4;
+    if (d > n4 / 2) d -= n4;
+    return d;
+  };
+  let u = 0;
+  switch (cfg.direction) {
+    case "right":
+      u = gx / cols;
+      break;
+    case "left":
+      u = -gx / cols;
+      break;
+    case "down":
+      u = gy / rows;
+      break;
+    case "up":
+      u = -gy / rows;
+      break;
+    case "diagonal":
+      u = gx / cols + gy / rows;
+      break;
+    case "outward":
+    case "inward": {
+      const cx = (cols - 1) / 2;
+      const cy = (rows - 1) / 2;
+      const dx = wrapDelta(gx - cx, cols);
+      const dy = wrapDelta(gy - cy, rows);
+      const max = Math.hypot(cols / 2, rows / 2) || 1;
+      u = Math.hypot(dx, dy) / max;
+      if (cfg.direction === "inward") u = -u;
+      break;
+    }
+    default:
+      u = gx / cols + gy / rows;
+  }
+  return u * cfg.stagger;
 }
 function tileGridMetrics(cfg, tilePxW, destW, destH) {
   const m = buildModel(cfg);
@@ -2995,6 +3258,7 @@ var LOADER_PRESETS = [
   L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true }),
   L("pond", "Ripple", "pond", "pond", { glow: 0.7, duration: 2.4 }),
   L("aventador", "Aventador", "aventador", "taillight", { glow: 0.85, duration: 2, stagger: 0.28, direction: "right", showOff: true, floor: 0.12, dotShape: "rounded" }),
+  L("globe", "Globe", "globe", "globe", { glow: 0.7, duration: 2.8, stagger: 0, direction: "right", showOff: true, floor: 0.08, easing: "linear", dotShape: "rounded" }),
   L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded" }),
   L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", ...ROCKET_COLOR_STATE }),
   L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", ...FLAME_COLOR_STATE })
@@ -3566,6 +3830,10 @@ if (typeof window !== "undefined") {
   flyoutOffset,
   flyoutShift,
   flyoutStops,
+  globeDots,
+  globeHit,
+  globeMeridian,
+  globeOnAtRest,
   glowAmount,
   glowPeak,
   glowRadius,
@@ -3577,6 +3845,7 @@ if (typeof window !== "undefined") {
   isColorLocked,
   isFlame,
   isFlyoutDir,
+  isGlobe,
   isLegacy,
   isLegacySunset,
   isPacman,
@@ -3606,6 +3875,7 @@ if (typeof window !== "undefined") {
   pacmanDots,
   paletteAt,
   pascal,
+  patternTilePhase,
   patternWraps,
   pondStops,
   renderSvg,
@@ -3621,6 +3891,7 @@ if (typeof window !== "undefined") {
   saveLibrary,
   screenPitch,
   selectableRhythms,
+  snapPeriod,
   stripRetiredFields,
   svgDataUri,
   svgParts,
