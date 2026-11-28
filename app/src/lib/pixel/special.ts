@@ -678,22 +678,33 @@ export function rocketDots(cfg: Config, easing: Easing): SpecialDot[] {
     return out;
 }
 
-/** Spinning globe (Loaders tab). Occupancy only: outline, equator, meridians and land rotate in place. */
+/** Line-art spinning globe (Loaders tab). Occupancy only: a 1-dot outline,
+ * equator, and two meridians that rotate in place.
+ * Interior fill, tropics and continents are off dots — lines only. */
 export const isGlobe = (c: Pick<Config, "art" | "rhythm">) => c.art === "globe" && c.rhythm === "globe";
 
 export type GlobeRole = "outline" | "equator" | "interior";
-export type GlobeHit = { role: GlobeRole; lon: number; lat: number };
+export type GlobeHit = { role: GlobeRole; lon: number; lat: number; d: number };
 
-const angMod = (a: number, period: number) => {
-    const m = ((a % period) + period) % period;
-    return Math.min(m, period - m);
+const wrapPi = (a: number) => {
+    let x = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    return x;
 };
 
-/** Camera-space sample of the orthographic sphere, or null outside the disc. `omega` is unused for geometry (rotation is phase). */
-export function globeHit(gx: number, gy: number, cols: number, rows: number): GlobeHit | null {
+const globeR = (cols: number, rows: number) => {
     const cx = (cols - 1) / 2;
     const cy = (rows - 1) / 2;
-    const R = Math.min(cx, cy) + 0.05;
+    return { cx, cy, R: Math.min(cx, cy) + 0.05 };
+};
+
+const onDisc = (gx: number, gy: number, cols: number, rows: number) => {
+    const { cx, cy, R } = globeR(cols, rows);
+    return Math.hypot(gx - cx, cy - gy) <= R;
+};
+
+/** Camera-space sample of the orthographic sphere, or null outside the disc. */
+export function globeHit(gx: number, gy: number, cols: number, rows: number): GlobeHit | null {
+    const { cx, cy, R } = globeR(cols, rows);
     const dx = gx - cx;
     const dy = cy - gy;
     const d = Math.hypot(dx, dy);
@@ -701,31 +712,60 @@ export function globeHit(gx: number, gy: number, cols: number, rows: number): Gl
     const z = Math.sqrt(Math.max(0, R * R - dx * dx - dy * dy));
     const lon = Math.atan2(dx, z);
     const lat = Math.asin(Math.max(-1, Math.min(1, dy / R)));
-    const outlineW = Math.max(0.75, R * 0.21);
-    if (d > R - outlineW) return { role: "outline", lon, lat };
-    if (Math.abs(lat) < 0.22) return { role: "equator", lon, lat };
-    return { role: "interior", lon, lat };
+    let role: GlobeRole = "interior";
+    if (globeIsOutline(gx, gy, cols, rows)) role = "outline";
+    else if (Math.abs(lat) < 0.22) role = "equator";
+    return { role, lon, lat, d };
 }
 
-export function globeMeridian(lon: number, omega = 0, nMer = 3, halfWidth = 0.2) {
-    return angMod(lon - omega, (Math.PI * 2) / nMer) < halfWidth;
+/** 1-dot outline: the first and last on-disc cells in each row (a thin ring, not a 2-dot rim). */
+export function globeIsOutline(gx: number, gy: number, cols: number, rows: number): boolean {
+    if (!onDisc(gx, gy, cols, rows)) return false;
+    let minX = cols, maxX = -1;
+    for (let x = 0; x < cols; x++) if (onDisc(x, gy, cols, rows)) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+    }
+    return gx === minX || gx === maxX;
 }
 
-const wrapPi = (a: number) => {
-    let x = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-    return x;
-};
+/** Camera longitudes of the two meridian great-circles (90° apart). Limb meridians are omitted — they sit on the outline. */
+export function globeMeridianLons(omega: number): number[] {
+    const out: number[] = [];
+    for (let k = 0; k < 4; k++) {
+        const cam = wrapPi((k * Math.PI) / 2 - omega);
+        if (Math.abs(cam) > Math.PI / 2 + 0.05) continue;
+        if (Math.abs(Math.abs(cam) - Math.PI / 2) < 0.25) continue;
+        if (!out.some((v) => Math.abs(v - cam) < 0.01)) out.push(cam);
+    }
+    return out;
+}
 
-/** Still-frame occupancy at rest (ω = 0): outline, equator, meridians and two continent blobs. */
+/** Interior cells that carry a meridian at this rotation: the nearest 1-dot cell in each row for each visible meridian. */
+export function globeMeridianCells(omega: number, cols: number, rows: number): Set<string> {
+    const cells = new Set<string>();
+    const mers = globeMeridianLons(omega);
+    for (const mer of mers) {
+        for (let y = 0; y < rows; y++) {
+            let best: { x: number; d: number } | null = null;
+            for (let x = 0; x < cols; x++) {
+                const h = globeHit(x, y, cols, rows);
+                if (!h || h.role === "outline") continue;
+                const d = Math.abs(h.lon - mer);
+                if (!best || d < best.d) best = { x, d };
+            }
+            if (best && best.d < 0.4) cells.add(`${best.x},${y}`);
+        }
+    }
+    return cells;
+}
+
+/** Still-frame occupancy at rest (ω = 0): outline, equator and the central meridian. */
 export function globeOnAtRest(gx: number, gy: number, cols: number, rows: number): boolean {
     const h = globeHit(gx, gy, cols, rows);
     if (!h) return false;
     if (h.role === "outline" || h.role === "equator") return true;
-    if (globeMeridian(h.lon, 0)) return true;
-    const lon = h.lon;
-    const lat = h.lat;
-    return (Math.abs(wrapPi(lon - 0.4)) < 0.5 && lat > -0.55 && lat < 0.65)
-        || (Math.abs(wrapPi(lon + 1.3)) < 0.45 && lat > -0.45 && lat < 0.55);
+    return globeMeridianCells(0, cols, rows).has(`${gx},${gy}`);
 }
 
 const ptsToStops = (pts: [number, number][], floor: number, easing: Easing): Stop[] => {
@@ -737,30 +777,48 @@ const ptsToStops = (pts: [number, number][], floor: number, easing: Easing): Sto
     return out;
 };
 
-/** Three meridians per turn, plus two land lobes. Shared by every interior cell; phase is longitude. */
-const GLOBE_INTERIOR: [number, number][] = [
-    [0, 1], [0.07, 0.45], [0.18, 0.45], [0.24, 0.08],
-    [0.333, 1], [0.403, 0.08], [0.62, 0.08],
-    [0.666, 1], [0.74, 0.08], [0.79, 0.45], [0.88, 0.45], [0.93, 0.08],
-    [1, 1],
-];
-const GLOBE_EQUATOR: [number, number][] = [
-    [0, 1], [0.08, 0.45], [0.333, 1], [0.413, 0.45], [0.666, 1], [0.746, 0.45], [1, 1],
-];
+/** Compact 0/1 occupancy curve over one loop, unshifted (phase stays on the cell as t=0..1). */
+function bakeOccupancy(oAt: (t: number) => number, easing: Easing, n = 16): Stop[] {
+    const s: number[] = [];
+    for (let i = 0; i < n; i++) s.push(oAt(i / n) >= 0.5 ? 1 : 0);
+    if (!s.some((v) => v)) return ptsToStops([[0, 0], [1, 0]], 0, easing);
+    const at = (i: number) => s[((i % n) + n) % n];
+    const pts: [number, number][] = [[0, at(0)]];
+    for (let i = 1; i < n; i++) {
+        if (at(i) !== at(i - 1)) {
+            const prev = r3((i - 1) / n);
+            const t0 = r3(i / n);
+            if (pts[pts.length - 1][0] < prev - 1e-6) pts.push([prev, at(i - 1)]);
+            pts.push([t0, at(i)]);
+        }
+    }
+    pts.push([1, at(0)]);
+    return ptsToStops(pts, 0, easing);
+}
 
 export function globeDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const flip = cfg.direction === "left" || cfg.direction === "ccw" || cfg.direction === "up" || !!cfg.flipX;
-    const floor = cfg.floor;
-    const outline = ptsToStops([[0, 1], [1, 1]], 1, easing);
-    const equator = ptsToStops(GLOBE_EQUATOR, Math.max(floor, 0.45), easing);
-    const interior = ptsToStops(GLOBE_INTERIOR, floor, easing);
+    const hold = ptsToStops([[0, 1], [1, 1]], 1, easing);
+    const merCache = new Map<number, Set<string>>();
+    const merAt = (t: number) => {
+        const u = ((t % 1) + 1) % 1;
+        const key = Math.round(u * 256);
+        let set = merCache.get(key);
+        if (!set) {
+            const omega = u * Math.PI * 2 * (flip ? -1 : 1);
+            set = globeMeridianCells(omega, cols, rows);
+            merCache.set(key, set);
+        }
+        return set;
+    };
+
     const palette = cfg.colors?.length ? cfg.colors : ["#ffffff"];
     const fillFor = (h: GlobeHit, gx: number, gy: number): string | undefined => {
         if (palette.length <= 1) return undefined;
         if (cfg.colorMap === "scatter") return palette[Math.min(palette.length - 1, Math.floor(hash(cfg.seed + 23, gx, gy) * palette.length))];
-        const t = (h.lat + Math.PI / 2) / Math.PI;
-        const i = Math.min(palette.length - 1, Math.floor(t * palette.length));
+        const u = (h.lat + Math.PI / 2) / Math.PI;
+        const i = Math.min(palette.length - 1, Math.floor(u * palette.length));
         return palette[i];
     };
     const out: SpecialDot[] = [];
@@ -768,10 +826,15 @@ export function globeDots(cfg: Config, easing: Easing): SpecialDot[] {
         for (let gx = 0; gx < cols; gx++) {
             const h = globeHit(gx, gy, cols, rows);
             if (!h) continue;
-            const stops = h.role === "outline" ? outline : h.role === "equator" ? equator : interior;
-            let p = h.lon / (Math.PI * 2);
-            if (flip) p = -p;
-            out.push({ gx, gy, fill: fillFor(h, gx, gy), p: r3(((p % 1) + 1) % 1), stops });
+            if (h.role === "outline" || h.role === "equator") {
+                out.push({ gx, gy, fill: fillFor(h, gx, gy), p: 0, stops: hold });
+                continue;
+            }
+            const oAt = (t: number) => (merAt(t).has(`${gx},${gy}`) ? 1 : 0);
+            let lit = false;
+            for (let i = 0; i < 32 && !lit; i++) if (oAt(i / 32)) lit = true;
+            if (!lit) continue;
+            out.push({ gx, gy, fill: fillFor(h, gx, gy), p: 0, stops: bakeOccupancy(oAt, easing) });
         }
     }
     return out;

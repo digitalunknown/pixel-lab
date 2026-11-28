@@ -152,7 +152,7 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true }),
     L("pond", "Ripple", "pond", "pond", { glow: 0.7, duration: 2.4 }),
     L("aventador", "Aventador", "aventador", "taillight", { glow: 0.85, duration: 2, stagger: 0.28, direction: "right", showOff: true, floor: 0.12, dotShape: "rounded" }),
-    L("globe", "Globe", "globe", "globe", { glow: 0.7, duration: 2.8, stagger: 0, direction: "right", showOff: true, floor: 0.08, easing: "linear", dotShape: "rounded" }),
+    L("globe", "Globe", "globe", "globe", { glow: 0.7, duration: 2.8, stagger: 0, direction: "right", showOff: true, floor: 0, easing: "linear", dotShape: "rounded" }),
     L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded" }),
     L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", ...ROCKET_COLOR_STATE }),
     L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", ...FLAME_COLOR_STATE }),

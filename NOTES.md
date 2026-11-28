@@ -2,9 +2,16 @@
 - Source: /workspace/pixel-lab/app  (Vite + React + TS + Untitled UI)
 - Tests: /workspace/pixel-lab/tools  (verify.cjs = export round-trip, ui-test.cjs = UI/library/clipboard, sheet.cjs = loader contact sheet). Rebuild lib bundle first: npx esbuild lib-entry.ts --bundle --platform=node --format=cjs --outfile=lib.cjs
 - Screenshots: /workspace/pixel-lab/screenshots
-- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_9cQMRyKGFN8tMGayXgUk6nvKsDVb)
+- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_5kiKryZFPoGuxXzv6pY4eCa7HySw)
 - Redeploy: npm run build in app/, then create_deployment with $file: refs (max 4 symbolic args per call; inline vercel.json rewrite).
 - GitHub: private repo https://github.com/digitalunknown/pixel-lab (main). Vercel Git is not connected yet (Peter still needs to click Connect on the project Git settings).
+
+## v2.35 — Globe as line art (Peter t312u)
+- The Globe loader is now a wireframe: a 1-dot circular outline, a 1-dot equator, and two meridians. The dim continent fill and any interior fill are gone — those cells stay as off dots, so the lines read clearly against the grid.
+- The two meridians are great circles 90° apart. They scroll around the sphere, foreshortened toward the limbs. When one sits on the outline, the other is a diameter through the centre, so no frame collapses into a circle with only a line through it. At the in-between poses, both meridians sit clearly inside the disc.
+- I tried a tropic in each hemisphere, but at 9×9 those read as solid bars and filled the disc back in, so they stayed out. Motion and colour stay customisable (default is the Globe spin, linear, 2.8s). Occupancy only, five shared curves, compact exports (~10–13 KB).
+- Tests: tools/ui-test-v235.cjs. Sheet: /workspace/pixel-lab/review/v235/globe-frames.png.
+- Deployed dpl_5kiKryZFPoGuxXzv6pY4eCa7HySw (production) -> https://pixel-lab-taupe.vercel.app  assets index-Cn-2jtVq.js / index-CueYFXz-.css / preview-worker-BRVqvl1h.js
 
 ## v2.34 — Pattern wrap at 9×9, Globe loader (Peter t310u, t311u)
 - Every pattern now tiles seamlessly at the default 9×9 (and is periodic in the current grid size, so other sizes wrap when possible). Dot lattice and Noise were already wrapping and were left unchanged. Animations wrap too: the tiled preview uses a periodic phase so a wave continues across the 9-cell boundary.

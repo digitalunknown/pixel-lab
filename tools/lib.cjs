@@ -131,7 +131,9 @@ __export(lib_entry_exports, {
   flyoutStops: () => flyoutStops,
   globeDots: () => globeDots,
   globeHit: () => globeHit,
-  globeMeridian: () => globeMeridian,
+  globeIsOutline: () => globeIsOutline,
+  globeMeridianCells: () => globeMeridianCells,
+  globeMeridianLons: () => globeMeridianLons,
   globeOnAtRest: () => globeOnAtRest,
   glowAmount: () => glowAmount,
   glowPeak: () => glowPeak,
@@ -732,14 +734,21 @@ function rocketDots(cfg, easing) {
   return out;
 }
 var isGlobe = (c) => c.art === "globe" && c.rhythm === "globe";
-var angMod = (a, period) => {
-  const m = (a % period + period) % period;
-  return Math.min(m, period - m);
+var wrapPi = (a) => {
+  let x = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return x;
 };
-function globeHit(gx, gy, cols, rows) {
+var globeR = (cols, rows) => {
   const cx = (cols - 1) / 2;
   const cy = (rows - 1) / 2;
-  const R = Math.min(cx, cy) + 0.05;
+  return { cx, cy, R: Math.min(cx, cy) + 0.05 };
+};
+var onDisc = (gx, gy, cols, rows) => {
+  const { cx, cy, R } = globeR(cols, rows);
+  return Math.hypot(gx - cx, cy - gy) <= R;
+};
+function globeHit(gx, gy, cols, rows) {
+  const { cx, cy, R } = globeR(cols, rows);
   const dx = gx - cx;
   const dy = cy - gy;
   const d = Math.hypot(dx, dy);
@@ -747,26 +756,52 @@ function globeHit(gx, gy, cols, rows) {
   const z = Math.sqrt(Math.max(0, R * R - dx * dx - dy * dy));
   const lon = Math.atan2(dx, z);
   const lat = Math.asin(Math.max(-1, Math.min(1, dy / R)));
-  const outlineW = Math.max(0.75, R * 0.21);
-  if (d > R - outlineW) return { role: "outline", lon, lat };
-  if (Math.abs(lat) < 0.22) return { role: "equator", lon, lat };
-  return { role: "interior", lon, lat };
+  let role = "interior";
+  if (globeIsOutline(gx, gy, cols, rows)) role = "outline";
+  else if (Math.abs(lat) < 0.22) role = "equator";
+  return { role, lon, lat, d };
 }
-function globeMeridian(lon, omega = 0, nMer = 3, halfWidth = 0.2) {
-  return angMod(lon - omega, Math.PI * 2 / nMer) < halfWidth;
+function globeIsOutline(gx, gy, cols, rows) {
+  if (!onDisc(gx, gy, cols, rows)) return false;
+  let minX = cols, maxX = -1;
+  for (let x = 0; x < cols; x++) if (onDisc(x, gy, cols, rows)) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+  }
+  return gx === minX || gx === maxX;
 }
-var wrapPi = (a) => {
-  let x = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-  return x;
-};
+function globeMeridianLons(omega) {
+  const out = [];
+  for (let k = 0; k < 4; k++) {
+    const cam = wrapPi(k * Math.PI / 2 - omega);
+    if (Math.abs(cam) > Math.PI / 2 + 0.05) continue;
+    if (Math.abs(Math.abs(cam) - Math.PI / 2) < 0.25) continue;
+    if (!out.some((v) => Math.abs(v - cam) < 0.01)) out.push(cam);
+  }
+  return out;
+}
+function globeMeridianCells(omega, cols, rows) {
+  const cells = /* @__PURE__ */ new Set();
+  const mers = globeMeridianLons(omega);
+  for (const mer of mers) {
+    for (let y = 0; y < rows; y++) {
+      let best = null;
+      for (let x = 0; x < cols; x++) {
+        const h = globeHit(x, y, cols, rows);
+        if (!h || h.role === "outline") continue;
+        const d = Math.abs(h.lon - mer);
+        if (!best || d < best.d) best = { x, d };
+      }
+      if (best && best.d < 0.4) cells.add(`${best.x},${y}`);
+    }
+  }
+  return cells;
+}
 function globeOnAtRest(gx, gy, cols, rows) {
   const h = globeHit(gx, gy, cols, rows);
   if (!h) return false;
   if (h.role === "outline" || h.role === "equator") return true;
-  if (globeMeridian(h.lon, 0)) return true;
-  const lon = h.lon;
-  const lat = h.lat;
-  return Math.abs(wrapPi(lon - 0.4)) < 0.5 && lat > -0.55 && lat < 0.65 || Math.abs(wrapPi(lon + 1.3)) < 0.45 && lat > -0.45 && lat < 0.55;
+  return globeMeridianCells(0, cols, rows).has(`${gx},${gy}`);
 }
 var ptsToStops = (pts, floor, easing) => {
   const out = pts.map(([t, o]) => {
@@ -776,43 +811,45 @@ var ptsToStops = (pts, floor, easing) => {
   });
   return out;
 };
-var GLOBE_INTERIOR = [
-  [0, 1],
-  [0.07, 0.45],
-  [0.18, 0.45],
-  [0.24, 0.08],
-  [0.333, 1],
-  [0.403, 0.08],
-  [0.62, 0.08],
-  [0.666, 1],
-  [0.74, 0.08],
-  [0.79, 0.45],
-  [0.88, 0.45],
-  [0.93, 0.08],
-  [1, 1]
-];
-var GLOBE_EQUATOR = [
-  [0, 1],
-  [0.08, 0.45],
-  [0.333, 1],
-  [0.413, 0.45],
-  [0.666, 1],
-  [0.746, 0.45],
-  [1, 1]
-];
+function bakeOccupancy(oAt, easing, n4 = 16) {
+  const s = [];
+  for (let i = 0; i < n4; i++) s.push(oAt(i / n4) >= 0.5 ? 1 : 0);
+  if (!s.some((v) => v)) return ptsToStops([[0, 0], [1, 0]], 0, easing);
+  const at = (i) => s[(i % n4 + n4) % n4];
+  const pts = [[0, at(0)]];
+  for (let i = 1; i < n4; i++) {
+    if (at(i) !== at(i - 1)) {
+      const prev = r3((i - 1) / n4);
+      const t0 = r3(i / n4);
+      if (pts[pts.length - 1][0] < prev - 1e-6) pts.push([prev, at(i - 1)]);
+      pts.push([t0, at(i)]);
+    }
+  }
+  pts.push([1, at(0)]);
+  return ptsToStops(pts, 0, easing);
+}
 function globeDots(cfg, easing) {
   const { cols, rows } = cfg;
   const flip = cfg.direction === "left" || cfg.direction === "ccw" || cfg.direction === "up" || !!cfg.flipX;
-  const floor = cfg.floor;
-  const outline = ptsToStops([[0, 1], [1, 1]], 1, easing);
-  const equator = ptsToStops(GLOBE_EQUATOR, Math.max(floor, 0.45), easing);
-  const interior = ptsToStops(GLOBE_INTERIOR, floor, easing);
+  const hold = ptsToStops([[0, 1], [1, 1]], 1, easing);
+  const merCache = /* @__PURE__ */ new Map();
+  const merAt = (t) => {
+    const u = (t % 1 + 1) % 1;
+    const key = Math.round(u * 256);
+    let set = merCache.get(key);
+    if (!set) {
+      const omega = u * Math.PI * 2 * (flip ? -1 : 1);
+      set = globeMeridianCells(omega, cols, rows);
+      merCache.set(key, set);
+    }
+    return set;
+  };
   const palette = cfg.colors?.length ? cfg.colors : ["#ffffff"];
   const fillFor = (h, gx, gy) => {
     if (palette.length <= 1) return void 0;
     if (cfg.colorMap === "scatter") return palette[Math.min(palette.length - 1, Math.floor(hash(cfg.seed + 23, gx, gy) * palette.length))];
-    const t = (h.lat + Math.PI / 2) / Math.PI;
-    const i = Math.min(palette.length - 1, Math.floor(t * palette.length));
+    const u = (h.lat + Math.PI / 2) / Math.PI;
+    const i = Math.min(palette.length - 1, Math.floor(u * palette.length));
     return palette[i];
   };
   const out = [];
@@ -820,10 +857,15 @@ function globeDots(cfg, easing) {
     for (let gx = 0; gx < cols; gx++) {
       const h = globeHit(gx, gy, cols, rows);
       if (!h) continue;
-      const stops = h.role === "outline" ? outline : h.role === "equator" ? equator : interior;
-      let p = h.lon / (Math.PI * 2);
-      if (flip) p = -p;
-      out.push({ gx, gy, fill: fillFor(h, gx, gy), p: r3((p % 1 + 1) % 1), stops });
+      if (h.role === "outline" || h.role === "equator") {
+        out.push({ gx, gy, fill: fillFor(h, gx, gy), p: 0, stops: hold });
+        continue;
+      }
+      const oAt = (t) => merAt(t).has(`${gx},${gy}`) ? 1 : 0;
+      let lit = false;
+      for (let i = 0; i < 32 && !lit; i++) if (oAt(i / 32)) lit = true;
+      if (!lit) continue;
+      out.push({ gx, gy, fill: fillFor(h, gx, gy), p: 0, stops: bakeOccupancy(oAt, easing) });
     }
   }
   return out;
@@ -1652,7 +1694,7 @@ var loaderPrims = {
     label: "Globe",
     prim: () => ({}),
     params: [],
-    // Circular outline with meridians, equator and rough continents at rest (ω = 0).
+    // Thin circular outline, equator and a central meridian at rest (ω = 0).
     // Rotation is occupancy on the Globe rhythm (see globeDots).
     mask: (c) => {
       const { cols, rows } = c;
@@ -3258,7 +3300,7 @@ var LOADER_PRESETS = [
   L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true }),
   L("pond", "Ripple", "pond", "pond", { glow: 0.7, duration: 2.4 }),
   L("aventador", "Aventador", "aventador", "taillight", { glow: 0.85, duration: 2, stagger: 0.28, direction: "right", showOff: true, floor: 0.12, dotShape: "rounded" }),
-  L("globe", "Globe", "globe", "globe", { glow: 0.7, duration: 2.8, stagger: 0, direction: "right", showOff: true, floor: 0.08, easing: "linear", dotShape: "rounded" }),
+  L("globe", "Globe", "globe", "globe", { glow: 0.7, duration: 2.8, stagger: 0, direction: "right", showOff: true, floor: 0, easing: "linear", dotShape: "rounded" }),
   L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded" }),
   L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", ...ROCKET_COLOR_STATE }),
   L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", ...FLAME_COLOR_STATE })
@@ -3832,7 +3874,9 @@ if (typeof window !== "undefined") {
   flyoutStops,
   globeDots,
   globeHit,
-  globeMeridian,
+  globeIsOutline,
+  globeMeridianCells,
+  globeMeridianLons,
   globeOnAtRest,
   glowAmount,
   glowPeak,

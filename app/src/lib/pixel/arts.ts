@@ -858,7 +858,7 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
         label: "Globe",
         prim: () => ({}),
         params: [],
-        // Circular outline with meridians, equator and rough continents at rest (ω = 0).
+        // Thin circular outline, equator and a central meridian at rest (ω = 0).
         // Rotation is occupancy on the Globe rhythm (see globeDots).
         mask: (c: Config) => {
             const { cols, rows } = c;
