@@ -1,0 +1,364 @@
+# pixel-lab (LB-10)
+- Source: /workspace/pixel-lab/app  (Vite + React + TS + Untitled UI)
+- Tests: /workspace/pixel-lab/tools  (verify.cjs = export round-trip, ui-test.cjs = UI/library/clipboard, sheet.cjs = loader contact sheet). Rebuild lib bundle first: npx esbuild lib-entry.ts --bundle --platform=node --format=cjs --outfile=lib.cjs
+- Screenshots: /workspace/pixel-lab/screenshots
+- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_3a8KXcjY2M5uPMD1fdE3m894aZMN)
+- Redeploy: npm run build in app/, then create_deployment with $file: refs (max 4 symbolic args per call; inline vercel.json rewrite).
+- Not on GitHub.
+
+## v2.33 — Full-bleed tiled preview, seamless pitch (Peter t306u, t307u)
+- Preview tile now fills the entire preview area edge to edge on desktop and mobile (a wide rectangle on a 1440 layout, not a padded centered square). Partial tiles clip at the edges.
+- Repeat is a single continuous dot grid at the same cell pitch as the single-tile preview. The gap between the last dot of one tile and the first of the next is the normal gap; the view padding is not repeated. Glow is drawn across tile boundaries, and the animation of each copy stays in sync. Export is still one 9×9 tile.
+- Wrap audit at the default 9×9 / scale 2 (Peter t307u: fix only the ones that don't wrap, leave the ones that already do):
+  - Already wrapped, left unchanged: Dot lattice (period 3 divides 9).
+  - Fixed: Noise (the hash is now periodic in the current grid; the 9×9 tile itself looks the same).
+  - Not changed — lattice period does not divide 9: Checker (a 2-colour checker cannot wrap on an odd grid), Stripes H (wraps in X only), Stripes V (wraps in Y only), Stripes diagonal, Hex dots (wraps in X only; the row offset has even period 6), Dither (period 4), Plus grid (period 5), Zigzag, Waves, Bricks (Y wraps, X mortar period 7), Crosshatch (period 4).
+  - Not changed — centered or ramp motifs, so a tiled 9×9 is a grid of that motif, not a continuation of the infinite formula: Dither gradient, Vignette, Squares, Diamonds, Rings.
+- Tests: tools/ui-test-v233.cjs. Sheets: /workspace/pixel-lab/review/v233/tiled-desktop.png, seams-contact.png.
+- Deployed dpl_3a8KXcjY2M5uPMD1fdE3m894aZMN (production) -> https://pixel-lab-taupe.vercel.app  assets index-r5AOPXcL.js / index-CueYFXz-.css / preview-worker-CQXz-qP-.js
+
+## v2.32 — Smile removed, library tiles, pattern Preview tile (Peter t304u, t305u)
+- Smile is no longer a loader preset (or on any other tab). The smile art stays in the app so existing library items and drafts that use it still render; unknown art ids fall back to the kind default (ring / arrow-right / checker) instead of crashing.
+- The first pane title is the static "Presets" on every tab, at 1440 and on mobile. What was still wrong: production since v2.28 already showed "Presets" — there is no other "Preset" label in the UI, and there is no service worker. Peter was almost certainly looking at a tab or cache from before v2.28, when the title was the singular "Preset" and changed with the tab. HTML is now served with Cache-Control: no-cache, no-store, must-revalidate so a reload can't keep a stale document; hashed assets stay immutable.
+- The saved library is a grid of the same PresetTile component as the picker (same size, still-frame thumbnail, label, selected state and spacing). Rename, duplicate and delete sit on a small menu on each tile. Still browser localStorage only; item data is unchanged.
+- On the Patterns tab only, a "Preview tile" switch at the bottom of the Presets pane (Untitled UI toggle, off by default). When it's on, the preview well is filled with the current pattern repeated seamlessly in both directions (the inner grid, not the padding margin), with the animation in sync across every copy. Export stays a single tile. The switch is hidden on Loaders, Icons and More, and tiling turns off when you leave Patterns.
+- Tests: tools/ui-test-v232.cjs. Sheets: /workspace/pixel-lab/review/v232/library-tiles.png, presets-label-desktop.png, pattern-tiled.png.
+- Deployed dpl_Am4N92m5fAiChBhiLFPPzrHoHH9s (production) -> https://pixel-lab-taupe.vercel.app  assets index-Dz69W2wX.js / index-B8tdgssR.css / preview-worker-DlK199z0.js
+
+## v2.31 — Flame tips rise, fall and sway (Peter t303u)
+- The Flame on the More tab keeps its locked fire palette, 9×9 grid, embers and steady base. The forked tips now move more: they rise a row, fall back, and sway into neighbouring columns on a 12-frame irregular loop (11 distinct top silhouettes — not a two-frame blink). Heights alternate so the outline at the top keeps changing. Occupancy only; no transforms. Shared curves stay compact (~14–31 KB exports). Ember tracks sit on the shoulders so they don’t collide with the new peak cells.
+- Tests: tools/ui-test-v231.cjs. Sheet: /workspace/pixel-lab/review/v231/flame-frames.png.
+- Deployed dpl_D18yaDYSzVWAWuxA2Toa2CAUE7fB (production) -> https://pixel-lab-taupe.vercel.app  assets index-DWq4_ovf.js / index-DFNBM873.css / preview-worker-D-h38uo-.js
+
+## v2.30 — Aventador spine; palette follows other loaders (Peter t302u)
+- The two Aventador chevrons are now joined by a horizontal spine on the middle row, from the left edge of the shape through both tips (the Y-light bar). The arms still have a one-column gap above and below the spine, so the two chevrons stay readable. Centered on the shared 9×9. The sweep includes the spine.
+- The forced taillight-red default is gone. Aventador now uses the current palette like every other loader (Neutral white on a fresh pick; dirty user colours are kept).
+- Tests: tools/ui-test-v230.cjs. Sheet: /workspace/pixel-lab/review/v230/aventador-frames.png.
+- Deployed dpl_6a22EUHwYESYWXiHQXXCpJKnkkQu (production) -> https://pixel-lab-taupe.vercel.app  assets index-IF8O8Hn4.js / index-DFNBM873.css / preview-worker-B5ruyfgf.js
+
+## v2.29 — Aventador with two separated chevrons (Peter t301u)
+- The Aventador loader is now two 5-tall chevrons pointing right, with a one-column gap between them so they read as separate `> >` instead of a tight three-chevron lattice. The pair is 7 wide and centered on the shared 9×9 (one empty column on each side, plus the gap in the middle). Sweep, hold, breathe, fade, default taillight red, occupancy-only motion, compact curves, and customisable colour/motion are unchanged.
+- Tests: tools/ui-test-v229.cjs. Sheet: /workspace/pixel-lab/review/v229/aventador-frames.png.
+- Deployed dpl_7ACZ8iCyaNCQwrzaysb3AxMoZxsY (production) -> https://pixel-lab-taupe.vercel.app  assets index-CSFvuj0K.js / index-DFNBM873.css / preview-worker-BOkEI14j.js
+
+## v2.28 — Aventador loader; static Presets label (Peter t300u)
+- **Aventador:** a new loader on the Loaders tab (not More). It is a single Aventador taillight: three tightly stacked chevrons pointing right (`>>>`), 5 tall and 7 wide, centered on the shared 9×9 with visible off dots. The light sweeps along the arrow, holds, breathes as one, then fades, all on a fixed grid (brightness only, no transforms) using a handful of shared “taillight” curves (~11–25 KB exports). Default colour is a hot taillight red (`#ff2e00`); colour and motion stay customisable — picking Aventador does not lock the palette, and you can switch the motion tile. If you have already dirty-edited colours, those are kept.
+- **Presets label:** the first pane is now titled “Presets” on every tab (Loaders, Icons, Patterns, More) and does not change with the tab or the selected preset.
+- Tests: tools/ui-test-v228.cjs (shape, sweep-then-breathe, compact exports, customisable colour/motion, label is static on all four tabs, iPhone UA). Sheets: /workspace/pixel-lab/review/v228/aventador-frames.png, presets-label.png, aventador-mobile.png.
+- Deployed dpl_6NrjjDq4TCjAmsfjXTkqLLGUZ5EH (production) -> https://pixel-lab-taupe.vercel.app  assets index-DzG6fpNt.js / index-DFNBM873.css / preview-worker-Blnfn828.js
+
+## v2.27 — pointed Rocket nose (Peter t299u)
+- The Rocket’s red nose is no longer a blunt 3-cell column. It is a stepped point: 3 cells tall at the body, then a single-cell tip on the middle row (the body’s centre line). Body, window, fins and exhaust stay where they were and still read on 9×9. The tip uses the free column at x=7, so the ship did not need to shift left and still has one empty column for stars on the right.
+- Tests: tools/ui-test-v227.cjs (nose geometry, plus the v2.26 Rocket/More/export regressions). Sheet: /workspace/pixel-lab/review/v227/rocket-frames.png.
+- Deployed dpl_GMjA3ieuLkzcRvi58t9i5XYSEUTA (production) -> https://pixel-lab-taupe.vercel.app  assets index-DUQyHtDQ.js / index-DFNBM873.css / preview-worker-CmSa74GL.js
+
+## v2.26 — Rocket replaces Sunset; Preview-as-button removed (Peter t296u, t297u, t298u)
+- **Sunset removed:** the 80s sunset scene is gone from the More tab and from the preset list. The “Sunset” colour palette in the picker is unchanged. Saved drafts and library items that still point at Sunset migrate to Rocket, pick up the locked Rocket colours, and clamp to the shared 9×9 grid.
+- **Rocket:** a new More-tab scene on the shared 9×9 grid with visible off dots. Side-view ship flying right (light body, red nose and fins, blue window) stays still so the motion comes from the stars. Exhaust and tip flicker on a compact 8-frame curve. Single-cell stars streak left at two speeds with a dimmer set, skipping the window row, and never cover the ship. Palette is locked (`#e8e8ee` / `#ff3b30` / `#4da3ff`, off `#0b1020`). Exports stay compact on a handful of shared curves (~15–28 KB). Thumbs stay still so occupancy keyframes never inflate the picker.
+- **Preview-as-button removed:** the Button section and all its controls are gone (label, position, fill, opacity, match pixels, radius, padding, gap, label colour). The preview is the graphic only. React, SVG+CSS, HTML and SwiftUI exports no longer wrap the graphic in button chrome. `button-chrome.ts`, `button-match.ts` and `pixel-label.tsx` are deleted. Retired button fields are stripped from drafts and library items on load (`normalize` / `clampConfig` / `isLegacy`); the library is rewritten if any item still had them, so existing saves are not broken.
+- **Pane order** is now Preset → Color → Motion → Dots → Shape → Export.
+- Tests: tools/ui-test-v226.cjs (no Sunset, Rocket on More, locked colours, still ship, flickering exhaust, leftward parallax stars, compact button-free exports, sunset/button draft migration). Sheets: /workspace/pixel-lab/review/v226/rocket-frames.png (plus rocket-mobile.png, more-mobile.png).
+- Deployed dpl_8pXQkLkTwDEVWi7L8Zufrp5xfrVc (production) -> https://pixel-lab-taupe.vercel.app  assets index-Do8IaTEQ.js / index-DFNBM873.css / preview-worker-B5Yu1eCv.js
+
+## v2.25 — shared 9×9 grid, defined Flame on More, still Sunset sun, icon fixes (Peter t293u)
+- **Grid:** every preset now uses the shared 9×9 grid with the same dot size, gap and pitch, and visible off dots. Flag and Sunset no longer sit on a 13×13 grid. Per-preset 13×13 / 13×9 paths are gone; old 13-wide drafts clamp to 9×9.
+- **Flag:** redesigned as a 9×7 flag (4×3 canton, seven stripes, red at the top and bottom) centered in the 9×9 grid with one spare row above and below for the occupancy wave. Off dots fill the rest of the grid.
+- **Sunset:** the sun is completely still, with one fixed stripe cut in the lower half. Only the floor’s horizontal line scrolls toward the viewer; verticals stay put, and a few stars may twinkle. Palette stays locked.
+- **Flame:** moved to the More tab with a locked fire palette (like Pac-Man). Redrawn with a narrower body, forked tips and licking tongues with dark gaps between them (not a solid blob), plus 1–2 single-cell embers that rise from the tip and fade off the top. Motion stays locked; exports stay compact on eight shared role curves (~11–17 KB).
+- **Icons:** all four arrows are complete and symmetric (the missing head/shaft cell is filled). The outline heart now traces the same silhouette as the filled Heartbeat heart, including both top lobes. Check is a clean continuous mark with 1:1 stairs, a short left leg and a long right leg. Bolt is a clean continuous zig-zag. The star icon and the Filled switch are gone; icons are outline only. Heartbeat still uses the filled heart.
+- Tests: tools/ui-test-v225.cjs, tools/icon-mask-test.cjs (star removed, new bitmaps). Sheets: /workspace/pixel-lab/review/v225/.
+- Deployed dpl_4NbcrVaDqMz7BSmEapWTF3A7hL6q (production) -> https://pixel-lab-taupe.vercel.app  assets index-Cc0AuQ3t.js / index-DFNBM873.css / preview-worker-DT8Aic-d.js
+
+
+## v2.24 — upright Flame redraw (review of v2.23)
+- The Flame loader was reading upside-down: it pinched to a single cell at the bottom like an inverted drop, with the hottest colour at the tip. It is now an upright candle on the 9×9 grid.
+- **Shape:** a wide rounded base sits on the bottom rows (7 wide at row 7, 5 wide at row 8 with inset corners). The body narrows to a pointed tip at the top.
+- **Colour:** the near-white/yellow core sits low-centre inside the base, with bright orange around it and saturated red (`#ff2a00` / `#ff9a00` / `#fff1a0`) on the outer edges and tip. The old orange was muddy; this palette is hotter and more saturated, and is still customisable.
+- **Flicker:** the base stays stable (core and mid only shimmer). The tip sways left and right on a seamless 8-frame loop; side tongues lick up irregularly, desynced by phase. Exports stay compact on seven shared role curves (~11–15 KB).
+- Tests: tools/ui-test-v224.cjs (base width, low core, tip sway, stable base, tongues, colours, compact exports). tools/ui-test-v223.cjs colour/flicker asserts updated. Sheet: /workspace/pixel-lab/review/v224/flame-frames-96.png, flame-mobile.png.
+- Deployed dpl_GdTdUKNTxQ8Kv6UJtnBpdH4txXco (production) -> https://pixel-lab-taupe.vercel.app  assets index-Dgaz8Mxu.js / index-DFNBM873.css / preview-worker-C3DAPQMv.js
+
+## v2.23 — square flag, Flame loader, 80s Sunset (Peter t289u, t290u, t291u, t292u)
+- The US Flag keeps its 13×7 waving shape but now sits in a **13×13 square grid**, vertically centered (3 spare rows above and below). Off dots fill the padding; the occupancy wave uses the inner spare rows (2–10) so export size does not grow. 96px is a square preview like the other presets. Old 9×9 and 13×9 drafts clamp to 13×13. Locked colors and motion are unchanged.
+- New **Flame** loader on the Loaders tab (not an icon, not More): a 9×9 teardrop of fire rising from the bottom centre. The core stays bright; the tip and edges flicker on a seamless 8-frame loop. Default palette is deep red / orange / near-white and is still customisable. Motion is fixed; duration, easing, dots, and glow stay editable. Exports use four shared role curves (~9–13 KB).
+- New **Sunset** preset on the More tab, with locked colors like Pac-Man and the flag. A 13×13 80s synthwave scene: yellow-to-orange-to-pink half-sun on the horizon, scanline cuts that drift down the lower half (with short side flares), a neon magenta perspective floor whose horizontals scroll toward the viewer, and a few twinkling stars on a dark purple sky. 3.2s seamless loop. Thumbs are still frames; exports stay compact (~24–45 KB) on 13 shared curves. Grid is fixed at 13×13.
+- Tests: tools/ui-test-v216.cjs, v217.cjs, v218.cjs updated for the square flag; tools/ui-test-v219.cjs (Sunset in More); tools/ui-test-v223.cjs (13×13 flag, Flame on Loaders, Sunset on More, compact exports). Sheets: /workspace/pixel-lab/review/v223/ (flag-square-frames-96.png, flag-mobile-square.png, flag-mobile.png, flame-frames-96.png, flame-mobile.png, flame-loaders-mobile.png, sunset-frames-96.png, sunset-mobile.png, sunset-more-mobile.png).
+- Deployed dpl_D8xuKvLtqRb6dYbPjY3DupBfSm5p (production) -> https://pixel-lab-taupe.vercel.app  assets index-Ct_BtT4U.js / index-DFNBM873.css / preview-worker-5Hybpyi8.js
+
+## v2.22 — play, star and search outline redraws (Peter t285u–t288u review)
+- Play outline was a handful of disconnected dots. It is now a closed 5×3 right-pointing triangle with continuous 1-cell stairs, bbox-centered (pad 3/2). The filled variant is the solid 5×3 of the same silhouette.
+- Star outline was a jumble of interior noise. It is now the 1-cell silhouette of the filled 5-point star: continuous perimeter, open bottom notch, no interior decoration. The filled star is unchanged.
+- Search had lost its handle and read as a square. It is now a rounded 5×5 lens (corners removed, same construction as Circle, 3-cell top flat) plus a 2-cell 45° handle to the bottom-right, bbox-centered as 7×7 (pad 1). Filled mode fills the lens and keeps the handle.
+- Heart outline was rechecked against its filled silhouette; it already reads as a heart (lobes, notch, point) and was left as-is.
+- All other v2.21 icons, the Filled switch, the More tab, and the Wave loader are unchanged.
+- Tests: tools/icon-mask-test.cjs (updated star/search/play snapshots, 2-cell search handle). Sheets: /workspace/pixel-lab/review/v222/icons-centered-96.png, icons-filled-96.png.
+- Deployed dpl_BreATf7AxadLLvxAXkQw47kEdxTC (production) -> https://pixel-lab-taupe.vercel.app  assets index-0WV3SU0H.js / index-DFNBM873.css / preview-worker-BcsMgl9H.js
+
+## v2.21 — centered outline icons, Filled switch, More tab, Wave loader (Peter t285u, t286u, t287u, t288u)
+- Every icon is bbox-centered on the 9×9 grid (equal empty columns L/R and rows T/B) with an odd-sized glyph so it can sit in the middle. Smaller icons keep their natural size and no longer stretch to fill 7×7: arrows and check are 5×5, chevrons are 3×5 (1:1 stairs, rotated), pause/stop/play/heart/search/menu/download are 5 tall or smaller, plus/close/star/sparkle/sun/circle stay 7×7. Minus width still matches the plus bar.
+- All icons are outline by default (1-cell stroke). A **Filled** switch on the Icons tab turns closed shapes solid together (play, pause, stop, heart, star, bolt, sparkle, search lens, sun, circle). Stroke-only glyphs (arrows, chevrons, check, close, plus, minus, menu, download, ellipsis, dot) look the same either way. Loaders that reuse an icon art (Heartbeat) stay filled.
+- Pac-Man and US Flag moved out of the Loaders list onto a top-level **More** tab (Loaders / Icons / Patterns / More). Locked colors and motion are unchanged. Clicking More shows those two thumbs; picking one keeps the locks.
+- New **Wave** loader, after Equalizer, recreates the [loading.dev Wave](https://loading.dev/spinners/wave) motion on the 9×9 grid: five bars, 900ms loop, CSS ease-in-out (`cubic-bezier(0.42, 0, 0.58, 1)`), height 30%→100%→30%, stagger of 1/5 of the loop (phases 0, 0.2, 0.4, 0.6, 0.8), default origin center (bars grow from the middle). Direction Up/Down switches origin to the baseline or the top; Left reverses the stagger. Duration, easing, stagger, colors, dots, and glow stay editable — motion is not locked. All four exports use the same baked height curves.
+- Bounding boxes that could not be optically (center-of-mass) centered, even though the bbox is exact: play (right-pointing triangle sits left), download (mass in the bottom bar), heart (mass in the upper lobes), arrows (mass toward the tip), bolt (slight right lean of the zigzag), search (slight SE bias from the handle stub). Search’s handle is a one-cell stub in the SE of a 5×5 lens so the glyph stays perfectly bbox-centered; a longer 45° handle would make an even box.
+- Tests: tools/icon-mask-test.cjs (outline + filled snapshots, 3×5 chevrons, equal L/R T/B centering, odd bbox, loader heart stays filled). tools/ui-test-v219.cjs (More is a tab). tools/ui-test-v221.cjs (Filled switch, Wave timing/stagger/exports, More tab). Sheets: /workspace/pixel-lab/review/v221/icons-centered-96.png, icons-filled-96.png, wave-frames-96.png, wave-preview-mobile.png, wave-mobile.png, more-tab-mobile.png, icons-outline-mobile.png, icons-filled-mobile.png.
+- Deployed dpl_9c6Rc9a5nsuf9YtqXkHpa6aBA1yk (production) -> https://pixel-lab-taupe.vercel.app  assets index-D0BG26vO.js / index-DFNBM873.css / preview-worker-BJJ1uJp4.js
+
+## v2.20 — star, sparkle and search redraws (Peter t284u review)
+- Star was ragged, with a hole in the lower body. It is now a clean, mirror-symmetric filled 5-point star in the 7×7 live area: clear top point, two arms, two feet, solid center, open bottom notch, no stray cells.
+- Sparkle was an outlined diamond. It is now a filled 4-point sparkle with concave sides — long vertical and horizontal points tapering to a solid center — and still distinct from Plus.
+- Search read as a square (4-wide flat top). It is now a 5×5 1-cell-stroke circle (same construction as Circle, smaller) with a 45° handle stepping to the bottom-right.
+- The rest of the v2.19 set was scanned and left as-is (1-cell strokes, 7×7 live area, rotated arrows/chevrons).
+- Tests: tools/icon-mask-test.cjs (updated star/sparkle/search snapshots, solid star center, filled sparkle, 3-cell search lens flat). Contact sheet: /workspace/pixel-lab/review/v220/icons-after-96.png.
+- Deployed dpl_G4j417mCV6oBakDhJh9TQtVgPQQZ (production) -> https://pixel-lab-taupe.vercel.app  assets index-X534zO-Z.js / index-DFNBM873.css / preview-worker-CuBD7StJ.js
+
+## v2.19 — cohesive 9×9 icons + More group (Peter t284u)
+- Icon presets were redrawn as hand-authored 9×9 bitmaps inspired by Raster (https://raster.saran13raj.com/icons) — their 14×14 / 16-pitch filled-cell system was used as a guide, not copied. Rules we settled on: **1-cell stroke** for outline icons; **1-cell padding / 7×7 live area** for every icon (star and bolt no longer bleed to the edges); **45° 1:1 stair-step diagonals**; arrows and chevrons are rotations of one glyph; **outline** for arrows, chevrons, check, close, plus, minus, search, menu, sun, download, circle; **filled** for play, pause, stop, heart, star, bolt, sparkle, ellipsis, dot. Weight still dilates the bitmap on other grids.
+- All 26 icon presets changed. The biggest fixes: up/down arrows and chevrons match their left/right counterparts (no more fat heads); sparkle is a 4-point star instead of a plus; close matches plus in size; search/ellipsis are clean 1-cell glyphs.
+- Pac-Man and US Flag moved out of the main Loaders grid into a **More** group at the bottom of the Preset picker. Locked colors/motion are unchanged.
+- Tests: tools/icon-mask-test.cjs (padding, 1-cell outlines, snapshots, rotations); tools/ui-test-v219.cjs (More group, lock behavior, Icons tab). Screenshots: /workspace/pixel-lab/review/v219/ (icons-before-96.png, icons-after-96.png, icons-before-after-96.png, plus mobile). Raster notes: /workspace/pixel-lab/review/feedback/t284-raster/NOTES.md.
+- Deployed dpl_8fLouEz5pXDwSGNk3gNJTGtf4NAf (production) -> https://pixel-lab-taupe.vercel.app  assets index-DWzySrml.js / index-DFNBM873.css / preview-worker-BTf2RpN_.js
+
+## v2.18 — stop the iPhone crash when picking US Flag (Peter t282u, t283u)
+- Root cause: selecting US Flag built 128 occupancy curves × 97 stops (~1.6MB of CSS `@keyframes` per SVG). The export panel generated that eagerly even when collapsed visually (children still mounted), and every color-preset thumb inherited the flag config and injected a full animated/paused 1.6MB SVG into the DOM. Mobile Safari killed the tab immediately on pick.
+- Fix: columns share compact delay=0 curves via `Dot.p` (12 unique curves, ≤17 stops). Still-frame thumbs (`freeze`) paint static fills with no `@keyframes`. US Flag `PixelImg` thumbs always stay still. Export code is generated only when the Export section is open (or on Copy/Download), after idle. An error boundary offers Reload / Reset draft (library is kept). Persisted flag drafts load safely — Peter does not need to clear site data.
+- Occupancy wave, locked colours, 13×9 grid, glow, button mode, and transform-free exports are unchanged. Export sizes dropped from ~1.6MB to 30–57KB.
+- Tests: tools/ui-test-v218.cjs (compact curves, still-frame size, four exports, iPhone-sized Chromium stress: select flag, button, glow, switch presets, reload draft). Screenshots: /workspace/pixel-lab/review/v218/.
+- Deployed dpl_94AjnBnVvMm1pEM1oHALQefNRVJE (production) -> https://pixel-lab-taupe.vercel.app  assets index-Bp1irNHL.js / index-DFNBM873.css / preview-worker-BRq_i7El.js
+
+## v2.17 — flag wave is on/off on a fixed grid (Peter t280u, t281u)
+- The US Flag no longer moves dots. Every cell stays on the 13×9 grid. The 13×7 flag image is sampled with a quantized (whole-row) vertical sine offset per column, so the shape appears to wave by lighting cells on and off. Spare rows absorb the ±1 cell shift. Cells outside the flag frame show the off-dot colour (show-off is on for this preset; overlays sit on a full 13×9 underlay).
+- Fold shading stays in phase with the sine (0.60–1.00). Locked colours, glow, button mode, 96px width, and the 13×9 / 6×4 layout are unchanged. Other presets stay 9×9.
+- All four exports animate per-cell colour/opacity keyframes only. The v2.16 `translateY` / Swift `y` offset path is gone.
+- Tests: tools/ui-test-v217.cjs (asserts no transforms). Screenshots: /workspace/pixel-lab/review/v217/.
+- Deployed dpl_ALeiWDyCmLohUQkd9Si4YgjFfiS9 (production) -> https://pixel-lab-taupe.vercel.app  assets index-YvCzIm4X.js / index-DFNBM873.css / preview-worker-BzG29VpX.js
+
+## v2.16 — rectangular US Flag with a physical wave (Peter t278u, t279u)
+- The US Flag preset now has its own 13×9 grid: 13 columns × 7 stripe rows (red on top and bottom, ~1.86:1, close to the real 1.9:1 flag) plus one empty spare row above and below so the wave never clips. Canton is 6×4 with a staggered white star field on blue. Other presets stay 9×9; switching away from the flag restores 9×9. Columns/Rows sliders are hidden while the flag is selected, and clamp always forces 13×9 (including older 9×9 flag drafts).
+- `size` (default 96px) is the width — the longer side. Height follows the 13×9 view including padding and spare rows (~70px at 96). This matches the export `size` prop (width, height from aspect) and keeps flag thumbs fitting the square tiles. Pitch is `size / cellsX`.
+- “Make it wave”: each column physically shifts vertically on a traveling sine (phase delay 0.6 of a cycle across the fly, amplitude 1 cell). A subtle brightness ripple stays in phase with the fold (0.60–1.00) so crests read brighter than troughs. 2.8s seamless loop. Preview, React, SVG, HTML (`translateY` in view-box units) and SwiftUI (`y` offset on each cell) all play the same motion. Glow, locked colours, button mode and typographic RWB label are unchanged.
+- Tests: tools/ui-test-v216.cjs. Screenshots: /workspace/pixel-lab/review/v216/.
+- Deployed dpl_9y1jaTiMFFrpQTLDwkHGdy5WWHna (production) -> https://pixel-lab-taupe.vercel.app  assets index-CsBBGRFM.js / index-DFNBM873.css / preview-worker-CLeBKEQQ.js
+
+## v2.15 — US Flag preset with locked colours (Peter t277u)
+- New US Flag loader preset on the shared 9×9 grid. A 5×4 blue canton sits top-left with a staggered field of white star dots (3-2-3-2, 10 white / 10 blue). The rest of the grid is nine red/white stripes, red on the top and bottom rows, so the flag still reads clearly at the 96px default.
+- Colours are fixed and locked like Pac-Man: flag red `#B22234`, white `#FFFFFF`, blue `#3C3B6E`, off `#1C1C32`. Colour presets, palette, off colour and mapping are disabled with the note “Colors are fixed for the US Flag”. The preset tile always shows the locked colours. Switching away restores the user’s colours. Dirty or stored palette values cannot override the flag fills.
+- Motion is choreographed and locked (motion tiles hidden). A brightness ripple travels across columns like a wave of fabric: the same column shares one curve, neighbouring columns are half a cycle apart, and brightness stays in a readable 0.58–1.00 range so red, white and blue never wash out. Loop is 2.8s, seamless. Glow, duration, easing, density and dot shape still apply (preset starts with glow on at 60% and rounded dots).
+- Button mode works with the flag: Match pixels uses a typographic red→white→blue label gradient (no glow on the type), a dark navy pill fill, and the waving flag graphic. All four exports (React, SVG, HTML, SwiftUI) include the locked colours, the wave, and the button chrome.
+- Tests: tools/ui-test-v215.cjs. Screenshots: /workspace/pixel-lab/review/v215/.
+- Deployed dpl_EyqnjgKJnUkRLUkuiXyBX9uoXAyo (production) -> https://pixel-lab-taupe.vercel.app  assets index-EZYlUz8Y.js / index-DFNBM873.css / preview-worker-B83uJnE6.js
+
+## v2.14 — button gap in px, no glow on the label (Peter t276u)
+- Gap and Inner padding are always in pixels, in both Match pixels and manual modes. The sliders show px (defaults 8px gap, 12px padding; ranges 0–32 and 2–40). Preview and all four exports use those px values directly; they no longer scale with cell pitch in match mode.
+- The typographic button label never gets glow. Glow stays on the pixel graphic only. Preview, SVG, HTML, React and SwiftUI no longer apply a text-shadow, drop-shadow, SVG filter or Swift `.shadow` to the label.
+- Tests: tools/ui-test-v214.cjs. Screenshots: /workspace/pixel-lab/review/v214/.
+- Deployed dpl_CR126CuPKJ3bgeF7mriSchweVRhe (production) -> https://pixel-lab-taupe.vercel.app  assets index-Bz-EK1za.js / index-DFNBM873.css / preview-worker-CIIUe671.js
+
+## v2.13 — default preview size is 96px (Peter t275u)
+- The default preview size is 96px on first load and after Reset to defaults (`DEFAULT_PREVIEW_SIZE` on BASE, loader/icon/pattern defaults, and clamp when size is missing).
+- Existing drafts still at the old 24px default are bumped to 96px once (`pixel-lab:default-size-v213`). Any other saved size is kept, and choosing 24px later is not overwritten. Library items are not migrated.
+- A 96px graphic is true-size in the mobile well. If Preview as button would overflow (the typographic label at 96px is wider than a phone well), the preview scales down to fit.
+- Tests: tools/ui-test-v213.cjs. Screenshots: /workspace/pixel-lab/review/v213/.
+- Deployed dpl_EH6mX3mnUwumfJWJcYnaQxxE9PYn (production) -> https://pixel-lab-taupe.vercel.app  assets index-eIIFNyPN.js / index-DFNBM873.css / preview-worker-CIIUe671.js
+
+## v2.12 — quieter button fill, typographic matched label (Peter t273u, t274u)
+- Interpreted “Bg should be lower opacity by default” as the button fill (not the content Background swatch). Default fill opacity is 30%. Missing values in older drafts/library items clamp to 30, so the new default applies without wiping storage. A Fill opacity slider (0–100%) sits in the Button section and is visible in both Match pixels and manual modes.
+- Preview and all four exports honour the opacity: CSS/HTML/React use `rgba(...)`, SVG uses `fill-opacity` on the chrome rect only, SwiftUI uses `Color.opacity` on the background (not the whole button).
+- “No pixel font”: the 5×7 dot-matrix label is gone. With Match pixels on, the label is the UI typeface (Inter, medium, sized at 14/24 of the graphic — 14px at 24px, scaling with size), coloured from the first lit colour, or a horizontal palette gradient (`background-clip` / SVG `linearGradient` / SwiftUI `LinearGradient`). Pac-Man stays solid yellow. When Glow is on, the type gets a subtle text-shadow / drop-shadow / Swift shadow. The pill, off-colour fill, and dot-unit padding are unchanged.
+- 30% was checked on Neutral, Magma and Ocean in dark, and Neutral in light. On dark, the graphic and type stay clear against a soft pill. Neutral on a light app surface is still a white-on-light palette issue; the 30% off-colour fill reads as a mid-grey pill.
+- Tests: tools/ui-test-v212.cjs. Screenshots: /workspace/pixel-lab/review/v212/.
+- Deployed dpl_3Y7pBBRKb1z389mZNnAAELDixu9t (production) -> https://pixel-lab-taupe.vercel.app  assets index-DRMgj9Yn.js / index-DFNBM873.css / preview-worker-CIIUe671.js
+
+## v2.11 — matched button is a true pill (Peter t272u)
+- The Match pixels button rendered as an ellipse because a percentage `border-radius` (48% from the old round-dot mapping) is axis-relative: the horizontal radius is a percentage of width, so a wide button became a stadium/ellipse. The default Match pixels shape is now always a pill, regardless of dot shape. The round-vs-square radius mapping is gone.
+- Preview and all four exports use a pixel radius, never a percentage, for the pill: CSS `border-radius: 9999px`, SVG `rx = height/2`, React `borderRadius: 9999`, SwiftUI `Capsule()`. In manual mode, the radius slider's 100% (Pill) uses the same px value. Mid-range manual radii still use a percentage.
+- Horizontal padding is at least 1.5× vertical, and a pill also gets capsule clearance (`innerH/2 + padY`) so the label stays off the curved ends. Match mode has a 4px floor on vertical padding. At 24px this is 4px / 16px.
+- Tests: tools/ui-test-v211.cjs (unit + mobile 24px / 64px / manual 100%). Screenshots: /workspace/pixel-lab/review/v211/.
+- Deployed dpl_CTead6MUcK1Bv5wXqRBAsFDyUEBU (production) -> https://pixel-lab-taupe.vercel.app  assets index-DEuATgPO.js / index-DFNBM873.css / preview-worker-CIIUe671.js
+
+## v2.10 — section order, Density slider, visual motion tiles, Match pixels (Peter t268s1474, t269u–t271u)
+- Pane order is now Preset → Color → Motion → Dots → Shape → Button → Export. Library stays under the preview on desktop (last on mobile). The toolbar is unchanged, and no controls moved between sections.
+- Shape and Button start collapsed. Dots starts open so the new Density slider is visible (Density is the everyday control; Shape and Button stay occasional). Section state is stored in `pixel-lab-sections-v3` so v2.9 open/closed values are not reused.
+- New Density slider at the top of Dots, from Airy (small dots, wide gaps) through Balanced (the default 6 / 2) to Chunky (big dots, no gap). It sets Dot size and Gap together along that curve. The manual sliders stay underneath for fine-tuning; moving them marks Density as Custom. The pattern-only fill parameter was renamed Fill density so the two are not confused.
+- The Rhythm dropdown is replaced by a 3-column grid of motion tiles (None, Breathe, Pulse, Wave, Scan, Orbit, Ripple, Sparkle, Typewriter, Meter, and Fly out on icons). Each tile shows a sample glyph (a ring, or a plus for Fly out) using the current colours and pack. Tiles are still until hovered or focused; the selected tile also plays; on mobile (no hover), tiles that are on screen play. Fireworks, Pac-Man and Ripple lock motion with a short note and hide the grid. Easing, Direction and the duration sliders stay as rows below.
+- New Match pixels switch in the Button section, on by default (`buttonMatch !== false` in clampConfig, so older library items pick it up). When it is on, the label is a 5×7 pixel font made of the same dots (shape, size/gap ratio, palette, glow), scaled to the graphic’s cell pitch. The button fill comes from the off colour (darkened if it would be too light), the corner radius follows the dot shape (round → 48%, square → 12%), and padding/gap are in dot units. Manual fill, label colour and radius are hidden behind a short note; label text, position, padding and gap stay. Pac-Man’s locked yellow / white / red spread across the word. Turning Match pixels off restores the typographic label and the manual fill controls. All four exports reproduce the matched style (SVG rects/circles, a React `PixelLabel`, inline SVG in HTML, a Swift Canvas of cells).
+- Tests: tools/ui-test-v210.cjs (pack curve, font, four exports, section order and defaults, Density / Custom, motion tiles and locks, Match pixels). Screenshots: /workspace/pixel-lab/review/v210/.
+- Deployed dpl_CouZ3WsYordwfvfq1ngZa46j3Arv (production) -> https://pixel-lab-taupe.vercel.app  assets index-DLvKUGs9.js / index-DFNBM873.css / preview-worker-CIIUe671.js
+
+## v2.9 — collapsible sections, button preview, Pac-Man, Ripple (Peter t265u–t267u)
+- Every panel section (Preset, Color, Shape, Dots, Motion, Button, Export, Library) has a caret header that expands and collapses. All start open; the state is stored in localStorage (`pixel-lab-sections`). The header is a real button with `aria-expanded`. Height animates with `grid-template-rows`; `prefers-reduced-motion` disables the transition.
+- New Button section: “Preview as button” switch. When on, the main preview (and all four exports) wrap the graphic in a button with a typable label (default “Loading”), graphic position Left / Right / Top / Bottom, fill swatches + custom hex, auto-contrast or pickable label color, Button radius (0–100, 100 = pill), Inner padding, and Gap.
+- New Pac-Man loader: Pac-Man chomps left-to-right across a middle row of white pellets, a red ghost follows, then the loop resets. Colors are locked to Pac-Man `#FFD800`, pellets `#FFFFFF`, ghost `#FF0000`. Color presets, palette, off color and mapping are disabled with the note “Colors are fixed for Pac-Man”. The preset tile always shows the locked colors. Size, duration, background, glow and dot shape still apply. Other presets remain color-agnostic; switching away restores the user’s colors. Exports reproduce the fixed colors and motion.
+- New Ripple loader: a drop falls down the centre column, hits, and 2–3 circular (Euclidean) rings expand with a trailing falloff, fade at the edge, pause, and loop. Color-agnostic; gradients map centre to edge. Scales with the grid.
+- Tests: tools/ui-test-v29.cjs, tools/pacman-pond-test.cjs. Screenshots and strips: /workspace/pixel-lab/review/v29/.
+- Deployed dpl_BymdWrVbqbq7ZKm33RG1BP5F1Mmp (production) -> https://pixel-lab-taupe.vercel.app  assets index-ByeiFNwq.js / index-DFNBM873.css / preview-worker-CIIUe671.js
+
+## v2.8 — tighter grouped fields, no slider ticks (Peter t263u–t264u)
+- Consecutive slider, switch and dropdown pill rows in the same group now have a 4px gap (`FieldGroup` with `gap-1`), so the pills nearly touch, like the bencho reference. Different groups stay 16px apart (`Section` still uses `gap-4`). Section heading spacing and padding are unchanged. Same on desktop and mobile.
+- Slider tick/notch marks are gone entirely, at rest and while dragging. Step snapping, the typable value, and the handle (still brighter while dragging) are unchanged.
+- Tests: tools/ui-test-v28.cjs (Chromium desktop+mobile, intra-group 4px / inter-group 16px, no ticks, snap and typable value). Screenshots: /workspace/pixel-lab/review/v28/.
+- Deployed dpl_9U6tGJfdTGd7AVJFreS2DC7iztpj (production) -> https://pixel-lab-taupe.vercel.app  assets index-03lfueW2.js / index-DIP2G6fE.css / preview-worker-DeT-MMtw.js
+
+## v2.7 — switch rows, slider feel, glow on, new gradients, no iOS zoom (Peter t259u–t262u)
+- Switches are full-width 40px pills like the sliders and dropdowns: label on the left at the same inset, switch on the right. The whole row toggles. Flip X / Flip Y / Invert stack instead of sitting in a wrap row.
+- The typable slider value field (while editing) uses `bg-secondary`, the same fill as the unfilled/darker track.
+- Mobile slider dragging uses pointer events with `setPointerCapture` and `touch-action: pan-y`. Vertical scroll still works; a horizontal drag takes over after a 6px threshold. The value tracks relative movement (no jump on touch-down); a tap still sets the value. Updates are rAF-throttled and snap to the step.
+- Notches while dragging sit on real snap points. If there are more than ~20 steps, marks use a stride that is a multiple of the step (and still include min and max).
+- Glow is on by default (Orbit starts at 0.7 intensity; other kind defaults use 0.5). Reset to defaults turns it back on. Preset thumbnails and exports follow the current glow.
+- 12 new color presets from Peter’s t261u refs, each with a matched off colour, skipping near-duplicates of Voltage / Safety / Violet / Sunset / Ocean / Mint / Magma / Aurora:
+  - Dawn `#2f5bea #e24fb0 #ff9a1f` off `#3d3558`
+  - Prism `#ff4a4a #ff8a3d #2fe3f0` off `#453a3c`
+  - Pulse `#f92edc #811fee #001af5` off `#3a2458`
+  - Reef `#12f55d #079ba5 #1320ac` off `#243e44`
+  - Citrus `#fbe240 #8ff090 #0ffcef` off `#3a4a32`
+  - Hotline `#0ad3fa #c74d97 #e20c75` off `#3a2e44`
+  - Ion `#0de7fa #079ba5 #1203fa` off `#24344e`
+  - Candy `#fffbc8 #df3d4d #ec0958` off `#4a3034`
+  - Attitude `#ff5a57 #e02f75 #6700a3` off `#4a2a44`
+  - Black Pearl `#64dbe8 #ff6d04` off `#04141e`
+  - Peach `#ffb199 #ff0844` off `#552832`
+  - Electric `#7f00ff #e100ff` off `#3a2458`
+- On mobile, every typable input, textarea and select is at least 16px so iOS Safari does not zoom when the keyboard opens. Viewport meta is `width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content`. The page has no horizontal overflow.
+- Tests: tools/ui-test-v27.cjs (Chromium desktop+mobile). Screenshots: /workspace/pixel-lab/review/v27/.
+- Deployed dpl_56DS4CY84zwDKfk4AwTfyLnkDCUu (production) -> https://pixel-lab-taupe.vercel.app  assets index-CPBoMEN9.js / index-iJqCp8Q8.css / preview-worker-DeT-MMtw.js
+
+## v2.6 — label alignment, seed shuffle, empty library, grouped controls (Peter t255u–t258u)
+- Dropdown values and slider labels share the same left inset (the pill Select no longer adds a second `pl-3` on top of the button padding), so Orbit / Smooth / etc. line up with Loop duration and the other slider labels.
+- The Seed shuffle button is a 40×40 square, same height and radius as the slider pill, borderless `bg-secondary`, vertically aligned with the Seed row.
+- The Library empty state no longer shows “Nothing saved…” text. When there are no saves, only the heading, count, and “Stored in this browser only” line remain. Saved items still render as before.
+- Controls are grouped by type within each section, swatches → switches → dropdowns → sliders, with conditionals staying in their group:
+  - Color: color presets, lit palette, Off swatch (when Show off dots is on), Background swatches; then Show off dots and Glow; then Color mapping (when there is more than one lit color); then Off opacity, Glow intensity, Corner radius, and Padding (each when applicable).
+  - Shape: Flip X / Flip Y / Invert, then Columns, Rows, and any stroke/scale/density sliders.
+  - Dots: Dot shape, then Dot size and Gap (unchanged order).
+  - Motion: Rhythm, Easing, Direction (Direction hidden for Fireworks); then Loop duration, Stagger/Randomness, Dim level, and Seed + shuffle (the last three hidden for Fly out and Fireworks).
+- Tests: tools/ui-test-v26.cjs (label inset, 40×40 shuffle, no empty-library text, group order; Chromium desktop+mobile). Screenshots: /workspace/pixel-lab/review/v26/ — panel-{desktop,mobile}-{dark,light}-{color,shape,dots,motion-rest,motion-dragging,library}.png plus pane/full context shots.
+- Deployed dpl_tzMofBxncfLpQCzdiGamVi1Luwiu (production) -> https://pixel-lab-taupe.vercel.app  assets index-Ds9mFwhi.js / index-DS-PhlYU.css / preview-worker-DeT-MMtw.js
+
+## v2.5 — borderless stacked sliders, matching dropdowns (Peter t253u, t254u)
+- Slider pills no longer have an outer ring or shadow. They are borderless `bg-secondary` fills (`h-10`, `rounded-lg`), like the bencho reference. The value fill and handle are unchanged; notches still appear only while dragging.
+- Columns / Rows and Dot size / Gap are no longer two-up. Every slider is a full-width row, on desktop and mobile.
+- Panel dropdowns (Rhythm, Easing, Direction, Dot shape, Color mapping) use the same pill: 40px tall, same radius, no outer stroke, same secondary fill. A focus ring still appears while the menu is open or focused.
+- Tests: tools/ui-test-v25.cjs (no rest stroke on every slider, stacked full-width Columns/Rows and Dot size/Gap, dropdown height/radius/stroke match the slider row; Chromium desktop+mobile). Screenshots: /workspace/pixel-lab/review/v25/ — sliders-{desktop,mobile}-{dark,light}-{motion-rest,motion-dragging,shape,dots}.png plus pane/full context shots.
+- Deployed dpl_122mHxhbCMYCRWKxiixFYoHNFtPh (production) -> https://pixel-lab-taupe.vercel.app  assets index-B_00wYp8.js / index-D8oTuVn_.css / preview-worker-DeT-MMtw.js
+
+## v2.4 — Star and Bolt redraw + pill sliders (Peter t251u, t252u)
+- Star is a classic 5-point bitmap on the shared 9×9 grid (left-right symmetric, solid body, clear top/side/feet points, open bottom notch). On larger grids it is a filled 5-point polygon that keeps the same silhouette. Bolt is a crisp 2–3 cell lightning zig-zag (28 cells on 9×9, no orphans), scaling with a filled polygon. Both work with every motion, including Fly out.
+- Numeric sliders are full-width pill rows matching the dropdown height and radius (`h-10`, `rounded-lg`). The label sits on the left in muted text, the value (with units) on the right in primary text. A slightly lighter rounded fill runs from the left to the value, ending in a thin vertical handle. Evenly spaced notch ticks and a taller, brighter handle appear only while dragging (or using the keyboard). The whole row is the drag target (pointer, touch, arrow keys). Click or double-click the value to type a number in place (0–1 sliders still treat 80 as 80%). Monochrome, light and dark tokens. Helper descriptions skipped (we have no per-slider hints).
+- Tests: tools/icon-mask-test.cjs (star/bolt 9×9 snapshots, 5 points, bolt connectivity and thickness, 16×16/24×24 scale). tools/ui-test-v24.cjs (pill layout, units, notches only while dragging, typable value, keyboard; Chromium desktop+mobile). typable checks in ui-test-v21.cjs click the value to open the field first. Screenshots: /workspace/pixel-lab/review/v24/ — closeup-star-bolt.png, closeup-{star,bolt}-{9,16}.png, strip-{star,bolt}-{breathe,pulse,flyout-right,flyout-down}.png, sliders-{desktop,mobile}-{dark,light}-{rest,dragging}.png.
+- Deployed dpl_AppLSnM1pmLYPq7wj3iL5Hh7R3sG (production) -> https://pixel-lab-taupe.vercel.app  assets index-BBX5XEef.js / index-D8oTuVn_.css / preview-worker-DeT-MMtw.js
+
+## v2.3 — Fireworks loader (Peter t250u)
+- New Fireworks loader (art + rhythm + preset): a seamless loop on the shared square grid — centre spark → plus → hollow x/diamond → hollow 8-point star → 8-ray starburst that travels out, detaches and fades, then dark. Single layer, brightness-only with a fading tail, colour-agnostic. The mask is the eight rays plus centre (1-wide on odd grids); it scales by expanding radius on larger cols×rows.
+- Palette mapping uses `colorMap: "motion"` along radius, so a gradient like Magma or Safety reads as a firework (core → sparks). Dirty user params (duration, grid, colours, …) stick when the preset is chosen. Direction / stagger / seed / dim are hidden for this rhythm. All four exports (SVG, React, HTML, SwiftUI) use the same per-cell curves as the preview. Curves start and end at 0 (fully dark between bursts; Dim is not baked in).
+- Tests: tools/v23-test.cjs (sequence, 9×9 square, 16×16/24×24 scale, 4-way symmetry, seamlessness, Magma radius colours, dirty params, four exports). v22-test.cjs still passes. Frame strips: /workspace/pixel-lab/review/v23/strip-fireworks.png and strip-fireworks-magma.png.
+- Deployed dpl_3v95M3S7BMEz1FHgCeHG7ZhzvQAZ (production) -> https://pixel-lab-taupe.vercel.app  assets index-BjAdRrMj.js / index-CpTua6x2.css / preview-worker-D7Utna0B.js
+
+## v2.2 — Fly out occupancy, new loaders, Sparkle fills the grid (Peter t248u–t249u)
+- Fly out lights only the shifted icon: off cells stay at the exact off level (Dim-level floor is not baked into unoccupied cells). Brightness is step/hold per cell (canvas, SVG/CSS, React, HTML and SwiftUI all use step-end), so there is no mid-grey trail or crossfade outside the shape.
+- New loader presets, all on the shared 9×9 grid, single-layer, seamless, colour-agnostic, dirty-param aware: Bullseye (concentric rings, ripple out), Monitor (ECG line with a left-to-right blip and fading trail), DNA (two strands twisting out of phase), Arcs (centre dot with two opposing half-circles orbiting), Triangle (outline traced around). Shapes scale when columns/rows change.
+- Sparkle (and Typewriter) now use the full grid, not the inset “block” shape. Every cell of the current cols×rows gets its own twinkle phase, loops in lockstep, and on 16×16 and 24×24 every cell lights at least once per loop. Patterns still tile across the whole grid.
+- Tests: tools/flyout-test.cjs (binary occupancy + shifted bitmap, floor 0.35), tools/v22-test.cjs (new presets, Sparkle 16×16/24×24, pattern tiling). Screenshots / frame strips: /workspace/pixel-lab/review/v22/.
+- Deployed dpl_BSGNSKJE31uZZdoaUasm9j2U1oR8 (production) -> https://pixel-lab-taupe.vercel.app  assets index-BiHbG9xG.js / index-CpTua6x2.css / preview-worker-C8PXj4D9.js
+
+## v2.1 — preview surface, 25% off dots, typable sliders, 350px desktop pane (Peter t244u–t247u)
+- Default preview well has no fill and no stroke, so the square sits directly on the app background in light and dark. The Background menu still offers App (default, transparent), Dark, Light and Checker; Dark/Light/Checker paint a fill when chosen. Preset and color tiles use the app background (`bg-primary`).
+- Off (background) dots default to 25% opacity on every tab, color preset and first load. Picking a color preset resets off opacity to 25% unless the user has changed it; Reset to defaults also restores 25%.
+- Every numeric slider has a compact typable field (Enter/blur commits, clamped to min/max/step). For 0–1 sliders, typing `80` means 80%.
+- On desktop (lg+), all parameters (Presets with Loaders/Icons/Patterns, Color, Shape, Dots, Motion, Export) live in a fixed 350px-wide scrollable side pane; the square preview takes the remaining width, and the library sits below the preview. Mobile keeps the stacked order: Stage → Controls → Export → Library.
+- Tests: tools/density-test.cjs (25% off opacity), tools/ui-test-v21.cjs (preview surface, typable sliders, 350px pane; Chromium+WebKit, mobile+desktop). ui-test-v20.cjs still passes. Screenshots: /workspace/pixel-lab/review/v21/ — {mobile,desktop}-{dark,light}-{chromium,webkit}-top.png plus chromium full-page shots.
+- Deployed dpl_74TWP7sNxR7SQHZf9KzQuXwwh9ys (production) -> https://pixel-lab-taupe.vercel.app  assets index-hcch8Rf6.js / index-CpTua6x2.css / preview-worker-AEgbjvv9.js
+
+## v2.0 — density, glyphs, export UX, presets, Fly out (Peter t226u–t243u)
+- Shared 9×9 grid density for loaders, icons and patterns (dot 6, gap 2, padding 1). Background off (None) by default; bg lives in Color swatches with a None option. Size menu adds 96 / 128 / 256px. Preset tiles follow the content background (transparent when off).
+- Glyphs: chevron arms no longer clip the top pixel; heart notch is one cell deep and symmetric; Smile is a symmetric 9×9 bitmap with a breathe loop. Raster center is the true grid midpoint, so even grids stay left-right symmetric.
+- Export: format tabs are full-width; a pinned Copy button sits on the code block (checkmark confirmation). Utility/icon button text uses `fg-secondary` so it stays readable in light and dark. Primary buttons already use `text-primary_on-brand`.
+- Kind tabs (Loaders / Icons / Patterns) sit at the top of the Presets section. Dirty user params (speed, shape, gap, colors, size, …) persist when you pick another preset; only the preset’s shape/bitmap/rhythm is applied. The top-row reset is now “Reset to defaults” (current preset + Neutral colors + bg None).
+- Header title is “Pixel Lab” (also the document title). The logo is a live Orbit mark with no background and no off pixels, white or black with the theme. Favicon is the same transparent ring and follows `prefers-color-scheme`.
+- Corner scan traces the full square perimeter clockwise (frame + scan + cw), even one-cell steps including corners, seamless loop. Every preset including Typing is square (Typing is three centered dots on the 9×9 grid).
+- New Icons-only rhythm “Fly out”: the bitmap steps on-grid into frame, holds, then steps out the far side (Right = in from the left, out to the right). Direction is limited to Up / Down / Left / Right. All four exports share the preview’s per-cell curves.
+- Tests: tools/density-test.cjs (square presets, dirty apply, corner scan), tools/flyout-test.cjs (all four directions + exports), tools/icon-mask-test.cjs, tools/ui-test-v20.cjs (Chromium+WebKit, mobile+desktop). Screenshots: /workspace/pixel-lab/review/v20/.
+- Deployed dpl_Fzd2BtxhUs44k4nPNVAMivk9tFvi (production) -> https://pixel-lab-taupe.vercel.app  assets index-DZE0ict_.js / index-RwSQnqMe.css / preview-worker-AEgbjvv9.js
+
+## v2 (size sync, 1-3 color palette, alignment fix)
+- Deployed dpl_Pg4qsiMMki236p6gb4mT9rw61tfi (production) -> https://pixel-lab-taupe.vercel.app
+- Root cause of off-grid dots: `wave` rhythm keyframes translated dots on Y (Typing, Equalizer). Translation removed; dots now only fade/scale about their own centre.
+- Tests: align-test.cjs (lib), verify.cjs (exports), ui-test.cjs + ui-test-v2.cjs (UI; arg = URL).
+- Palette: colors[1..3] + colorMap motion|grid|scatter. Legacy saves (colorOn/colorOn2/gradient) migrate on load.
+
+## v1.2 (animation + off-grid + glow toggle)
+- Deployed dpl_9pWmgFNxpxLGwtz9xuKPRAAcXNGs (production) -> https://pixel-lab-taupe.vercel.app
+- Dots are opacity-only now (no scale/translate). Glow is a separate blurred layer UNDER crisp dots (crisp dots never filtered). View = whole cells; glow reserve independent of toggle.
+- Rhythms = single cyclic brightness curves baked to 30+ linear keyframes (monotone cubic); easing = smooth|linear|steps. Phases evenly spaced (dense rank).
+- New config: glowOn (+glow intensity). Legacy saves migrate (glow 0 -> off, old easing -> smooth).
+- Tests: align-test, motion-test, wk-test (webkit+chromium raster), verify, ui-test(+v2), wk-app. Review assets in /workspace/pixel-lab/review.
+
+## v1.3 — stutter fix (Peter t217u)
+Root cause: the preview is an <img> of the exported SVG, whose CSS animation is driven by the main thread. Every state change
+(slider tick, keystroke, preset) re-rendered ~25 PixelImgs (fresh config objects defeated memo -> 25x renderSvg+encodeURIComponent),
+regenerated the export code and did a synchronous localStorage write, freezing all animations; 25 simultaneously animated SVGs
+also kept the main thread/compositor busy at idle (WebKit ~30-50 fps idle).
+Fixes: value-keyed SVG cache (size excluded) · thumbnails/library are still frames until hover/focus/active · glow layer dropped < 48px
+· one animated <g> per phase group instead of per dot (SVG/React/HTML exports) · React.memo + stable callbacks · useDeferredValue for
+secondary tiles/thumbs/export code · export name debounced 300ms · draft autosave debounced 400ms + idle callback, flushed on pagehide.
+Perf data: review/perf/{before,after,after2,after3,final,live}-*.json, before-after-summary.txt; harness tools/perf.cjs, tools/perfcmp.py.
+Tests: tools/ui-test-v3.cjs (thumb freeze/hover, draft flush). verify.cjs/align-test updated for grouped dots.
+
+## v1.4 — one layer of pixels + worker canvas preview (Peter t218u, t219u)
+- ONE layer: every cell is a single shape. Lit cells animate their FILL between the off colour and their on colour:
+  `fill: color-mix(in srgb, var(--on) B%, var(--off))` (keyframes shared; per-group --on for palettes). No off grid under lit dots, no
+  lit layer over it, no `.glow` layer / <filter>. Cells never lit are static shapes in a separate non-overlapping group. Count = rows*cols.
+- Glow is OFF by default and is a drop-shadow of the cells' own group (CSS), a canvas shadowBlur of the same cell, and a SwiftUI per-cell shadow.
+  WebKit does not render CSS filters on SVG children, so SVG-export glow shows in Chromium/Firefox only (cells identical everywhere).
+- Main preview = <canvas> drawn by a worker (OffscreenCanvas); main-thread fallback. Scene built + swapped atomically in the worker, `set`s coalesced per frame,
+  bitmap capped at 1536px. Everything else is a still frame until hovered/focused (one at a time).
+- Tests: tools/single-layer-test.cjs, tools/canvas-parity.cjs; updated verify.cjs, wk-test.cjs, ui-test-v2.cjs. Perf: review/perf/v13-*.json vs v14-*.json, v13-vs-v14-summary.txt.
+- Screenshots: review/v14/rain-before-after-webkit.png (Rain/Scan preset, v1.3 vs v1.4), headed-webkit-worker-canvas.png.
+
+## v1.5 — mobile layout (Peter t220u)
+Reworked the tool chrome; v1.4 single-layer rendering and the worker canvas preview are unchanged.
+- Removed the canvas size slider, zoom (1×–8× / Fit), the "24px × 8 = 192px" label, the actual-size inset, and the In context box.
+- Top toolbar is icon buttons: Size dropdown (16/24/32/48/64px, plus any custom export size) — the main preview renders at the selected size; Background dropdown (Dark / Light / Checker); Save to library; Restart.
+- Page order is preview, then all presets, then all parameters, then export. Library sits in a right column on large screens and below on mobile.
+- Color swatches are 32×32 perfect circles (`rounded-full`, overflow hidden).
+- Screenshots: review/v15/{chromium,webkit}-{mobile,desktop}-{top,full,swatches,...}.png. Tests: tools/ui-test-v15.cjs (and updated ui-test / ui-test-v2).
+
+## v1.6 — equalizer meter + gradient presets (Peter t221u)
+- Equalizer is now `bars` + a new `meter` rhythm (not `wave`). Each even column is a full-height bar anchored at the bottom; height rises and falls independently (hashed per-column phase, two pulse shapes) like an audio level meter — peaks and valleys, not a left-to-right sweep. Cells only change brightness (single layer, no translation/overlap). Speed stays 1× so the loop is exactly `duration`.
+- Per-cell brightness curves (`model.curves` / `Dot.ci`) flow through the canvas preview and every export (SVG+CSS, React, HTML, SwiftUI). One `@keyframes` set per unique row/shape; groups set `--k`.
+- Gradient palettes (2–3 stops) sit above the lit-dot color picker as 32×32 circular swatches and only write `colors` (off/bg and mapping stay as set): Voltage, Safety, Violet, Sunset, Ocean, Mint, Magma, Aurora.
+- Deployed dpl_FMTJSbZSxpDo5xuJ9bMn92m3GH4Q (production) -> https://pixel-lab-taupe.vercel.app  assets index-Mxml1xhe.js / index-DTMY4QDc.css / preview-worker-Ci70c8Cc.js
+- Tests: tools/meter-test.cjs (column monotone, seamless loop, non-monotonic phases, export curves); updated motion-test, verify, single-layer. UI: tools/ui-test-v16.cjs. Layout tests (ui-test-v15) still pass.
+- Screenshots: /workspace/pixel-lab/review/v16/ — equalizer-strip.png, equalizer-loop.gif, equalizer-frame-01..08.png, chromium-mobile-top.png, chromium-mobile-palette.png, chromium-mobile-gradients.png, chromium-mobile-sunset.png, mobile-voltage-applied.png, plus desktop/webkit variants.
+- Caveats: saved library items that still have Equalizer as `rhythm: "wave"` keep the old sweep until the preset is clicked again. Default preview is still the selected size (24px looks small; pick 48/64). WebKit does not paint SVG-export glow (CSS filters on SVG children). SwiftUI is not compiled in Xcode. On 3× mobile some sizes snap slightly within 8% (48px ≈ 51px).
+
+## v1.7 — monochrome chrome + color-agnostic presets (Peter t222u, t223u)
+- Untitled UI brand scale (`--color-brand-50`…`950`) is now a black/white/neutral gray ramp (actions use near-black in light mode). Semantic tokens (buttons, focus rings, sliders, toggles, selected tabs/presets, menu highlights, links) all follow from that. No per-component restyle.
+- Dark mode inverts solid brand fills to white with near-black type so buttons, sliders and toggles stay visible and contrast-safe on a dark background.
+- Favicon, `theme-color`, and the header logo mark are monochrome (white on black).
+- Icon and pattern *tab defaults* are white on black. The Violet/Aurora gradient presets remain as *content* palettes (not UI chrome).
+- Motion presets no longer carry their own colours. Clicking Orbit / Equalizer / Rain / etc. only applies shape, motion and grid; the current picker (including gradient presets, off, bg, mapping) stays put. Thumbnails use the current palette so every preset preview matches the colours set below. Default first-load palette is white on black (`BASE`).
+- Controls order is now Preset, Color (gradients + picker), Shape, Dots, Motion, then Export.
+- Built CSS contains none of the old brand purple hexes (`#7f56d9`, `#9e77ed`, `#6941c6`).
+- Deployed dpl_9xHtGJfjJ4nt1UPbcbynkaCJvCiB (production) -> https://pixel-lab-taupe.vercel.app  assets index-BSZMk6tY.js / index-TW5h4J23.css / preview-worker-Ci70c8Cc.js
+- Tests: tools/ui-test-v17.cjs (monochrome chrome in light+dark, Chromium+WebKit, mobile+desktop; presets then color; switching Equalizer/Orbit/Rain keeps Sunset then Voltage). meter-test.cjs color-agnostic applyLoaderPreset checks. ui-test-v15 and ui-test-v16 still pass.
+- Screenshots: /workspace/pixel-lab/review/v17/{chromium,webkit}-{mobile,desktop}-{light,dark}-{top,full,params,palette}.png plus chromium-{mobile,desktop}-light-sunset-presets.png and …-sunset-thumbs.png (all thumbs in one palette).
+
+## v1.8 — matched off colours on color presets + distinct toggle on-track (Peter t224u)
+- Color presets now set both the lit-dot colours and a matched off colour (a dim, low-contrast tint of the on palette, visible on black). Motion presets still never change colours or off.
+- Neutral is the first swatch and the default (first load, BASE / icon / pattern / logo): lit `#ffffff`, off `#4a4a4a`, on black. Manual hex edits still change only the lit colours.
+- Off colours: Neutral `#4a4a4a`; Voltage `#3d4e63`; Safety `#534422`; Violet `#46385a`; Sunset `#553426`; Ocean `#2c4e58`; Mint `#2c4e46`; Magma `#542830`; Aurora `#324a40`.
+- Toggle on-track uses a dedicated `--color-bg-toggle-on` token (`bg-toggle-on`), not `--color-bg-brand-solid`, so primary buttons and slider fills stay unchanged. Light: near-black track (`brand-600` / `#171717`) with a white knob (~17.9:1). Dark: mid-gray track (`neutral-500` / `#737373`) with a white knob (~4.7:1) — no longer a solid white pill. Off-track is unchanged (`bg-tertiary`). Slider handle in dark remains `fg-brand-primary` (neutral-200) on a white fill, already distinct.
+- Deployed dpl_JAYDTFtyoqaiDivRMJhnC2uEaehQ (production) -> https://pixel-lab-taupe.vercel.app  assets index-Cs-lAA0z.js / index-BvKakYWc.css / preview-worker-Ci70c8Cc.js
+- Tests: tools/ui-test-v18.cjs (Neutral default, Sunset sets matched off, toggle on-track ≠ knob in light+dark, Chromium+WebKit, mobile+desktop). Updated ui-test-v16 (9 presets, Neutral first), ui-test-v17 (Sunset/Voltage off persistence across Rain), meter-test.cjs (offs + Neutral/BASE). Live alias re-ran v16+v17+v18 after deploy.
+- Screenshots: /workspace/pixel-lab/review/v18/ — mobile-default-neutral-{chromium,webkit}.png, mobile-{sunset,voltage,violet}-off-{chromium,webkit}.png, toggle-{on,off}-{light,dark}-{chromium,webkit}.png, desktop-{light,dark}-{chromium,webkit}.png.
+- Caveats: the default preview is still the selected size (24px looks small; pick 48/64). WebKit does not paint SVG-export glow. SwiftUI is not compiled in Xcode. On 3× mobile some sizes snap slightly within 8% (48px ≈ 51px). Nine colour swatches may wrap to a second row at 390px. Saved library items keep their previous off colour until a colour preset is clicked. Motion presets still do not change off. Manual hex edits do not auto-update off. Content palettes Violet and Aurora still exist.
+
+## v1.9 — square preview, named color tiles, size value, theme toggle fix (Peter t225u)
+- The main preview window is a 1:1 square at every viewport (`aspect-ratio: 1 / 1`, width capped at `min(100%, calc(100dvh - 11rem))` so it stays square on tall desktop columns). The icon inside is still true-size.
+- Off color (show / hex / opacity) and Glow (toggle + intensity) sit in the Color section, grouped after the lit-dot picker and before Background / Padding. (They were already in Color as of v1.8; this keeps them there and groups them together.)
+- The Size toolbar control is a labeled Untitled UI button that shows the selected value (`24px`, `48px`, …) instead of a bare icon.
+- Color presets use the same tile style as motion presets: a thumbnail of the current motion rendered in that palette (including its matched off colour) with the name underneath. Neutral is still first.
+- Theme bug root cause: the header toggle derived `isDark` from `document.documentElement.classList` during render, but the `dark-mode` class was only applied in a `useEffect` after paint. After switching to light, React did not re-render, so the next click still thought the page was dark and called `setTheme("light")` again — stuck in light mode. Fix: resolve light/dark from theme state (`resolvedTheme`), apply the class and localStorage synchronously inside `setTheme`, and only let the system-preference listener run when theme is `"system"`.
+- Deployed dpl_JAxGH1aMjaTnZefkDg6ttXBirf3p (production) -> https://pixel-lab-taupe.vercel.app  assets index-Ca2bHgSm.js / index-BwSK9LF3.css / preview-worker-Ci70c8Cc.js
+- Tests: tools/ui-test-v19.cjs (square preview, size button value, off/glow in Color, named color tiles, theme cycle light↔dark ×2 + persist on reload; Chromium + WebKit, mobile 390×844 + desktop). ui-test-v15…v18 still pass (v16 now expects named tiles, not circles).
+- Screenshots: /workspace/pixel-lab/review/v19/ — {mobile,desktop}-{dark,light}-{chromium,webkit}-top.png, mobile-dark-{chromium,webkit}-{color,full}.png, desktop-dark-{chromium,webkit}-color.png, theme-{dark,light,dark-again}-header.png.
+- Caveats: the icon in the square is still the selected size (24px looks small; pick 48/64). WebKit does not paint SVG-export glow. SwiftUI is not compiled in Xcode. On 3× mobile some sizes snap slightly within 8% (48px ≈ 51px). Saved library items keep their previous off colour until a colour preset is clicked. Motion presets still do not change colours. Manual hex edits do not auto-update off.

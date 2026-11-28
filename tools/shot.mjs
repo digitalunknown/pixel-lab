@@ -1,0 +1,12 @@
+import puppeteer from "puppeteer-core";
+const [,, url, out, theme='light', w='1500', h='1000', full='0'] = process.argv;
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--force-prefers-reduced-motion=0"], headless: "new" });
+const p = await b.newPage();
+await p.setViewport({ width: +w, height: +h, deviceScaleFactor: 1 });
+p.on("console", (m) => { if (['error','warning'].includes(m.type())) console.log("console:", m.type(), m.text()) });
+p.on("pageerror", (e) => console.log("pageerror:", e.message));
+await p.evaluateOnNewDocument((t) => { localStorage.setItem("ui-theme", t); localStorage.setItem("theme", t); }, theme);
+await p.goto(url, { waitUntil: "networkidle0" });
+await new Promise(r => setTimeout(r, 800));
+await p.screenshot({ path: out, fullPage: full === '1' });
+await b.close();

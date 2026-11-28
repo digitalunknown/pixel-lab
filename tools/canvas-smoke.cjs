@@ -1,0 +1,4 @@
+const pw = require("playwright-core"); const url = process.argv[2];
+(async () => { for (const engine of ["chromium", "webkit"]) { const b = await pw[engine].launch(); const pg = await (await b.newContext({ viewport: { width: 1400, height: 1000 } })).newPage(); const logs = []; pg.on("console", (m) => logs.push(m.text())); pg.on("pageerror", (e) => logs.push("ERR " + e)); await pg.goto(url); await pg.waitForTimeout(1500);
+  const info = await pg.evaluate(() => { const c = document.querySelector("[data-testid=main-preview]"); return c && { eng: c.getAttribute("data-engine"), px: c.getAttribute("data-px"), w: c.style.width, h: c.style.height }; });
+  await pg.screenshot({ path: `/tmp/smoke-${engine}.png` }); console.log(engine, JSON.stringify(info), logs.slice(0, 3)); await b.close(); } })();
