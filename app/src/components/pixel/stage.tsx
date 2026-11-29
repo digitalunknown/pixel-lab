@@ -155,7 +155,7 @@ function StageImpl({
     const sizeIds = Array.from(new Set([...PREVIEW_SIZES, size])).sort((a, b) => a - b);
 
     return (
-        <div className={"flex flex-col lg:h-full lg:min-h-0 " + (tilePreview ? "h-full min-h-0" : "gap-3 p-4 sm:p-5")} data-testid="stage" data-tiled={tilePreview ? "on" : "off"}>
+        <div className={"flex flex-col lg:h-full lg:min-h-0 " + (tilePreview ? "" : "gap-3 p-4 sm:p-5")} data-testid="stage" data-tiled={tilePreview ? "on" : "off"}>
             <div className={"flex shrink-0 items-center justify-between gap-3 " + (tilePreview ? "px-4 pt-4 sm:px-5 sm:pt-5" : "")}>
                 <div className="flex items-center gap-1" data-testid="toolbar">
                     <Menu
@@ -195,7 +195,7 @@ function StageImpl({
             <div
                 className={
                     tilePreview
-                        ? `relative h-full min-h-0 w-full flex-1 overflow-hidden ${surface === "app" ? surfaceClass.app : surfaceClass[surface]}`
+                        ? `relative h-full min-h-0 w-full flex-1 overflow-hidden max-lg:min-h-[min(100vw,calc(100dvh-11rem))] ${surface === "app" ? surfaceClass.app : surfaceClass[surface]}`
                         : `relative mx-auto flex aspect-square w-full items-center justify-center overflow-hidden p-6 sm:p-8 lg:h-[min(100%,100cqw)] lg:w-[min(100%,100cqh)] ${surface === "app" ? surfaceClass.app : `rounded-2xl ${surfaceClass[surface]}`}`
                 }
                 style={tilePreview ? undefined : { aspectRatio: "1 / 1", maxWidth: "min(100%, calc(100dvh - 11rem))", maxHeight: "100%" }}

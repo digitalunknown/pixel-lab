@@ -2,9 +2,16 @@
 - Source: /workspace/pixel-lab/app  (Vite + React + TS + Untitled UI)
 - Tests: /workspace/pixel-lab/tools  (verify.cjs = export round-trip, ui-test.cjs = UI/library/clipboard, sheet.cjs = loader contact sheet). Rebuild lib bundle first: npx esbuild lib-entry.ts --bundle --platform=node --format=cjs --outfile=lib.cjs
 - Screenshots: /workspace/pixel-lab/screenshots
-- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_5kiKryZFPoGuxXzv6pY4eCa7HySw)
+- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_H1nsEMjEo4X7njCxw7satTo2uTxR)
 - Redeploy: npm run build in app/, then create_deployment with $file: refs (max 4 symbolic args per call; inline vercel.json rewrite).
 - GitHub: private repo https://github.com/digitalunknown/pixel-lab (main). Vercel Git is not connected yet (Peter still needs to click Connect on the project Git settings).
+
+## v2.36 — Always dark; no theme toggle (Peter t313u)
+- Pixel Lab is always dark. It no longer follows the OS theme (`prefers-color-scheme`) or a saved `ui-theme` preference. The Untitled UI `dark-mode` class is on `<html>` from the first byte, with a head script that also forces it and clears any leftover preference, so a previous "light" setting cannot flash a light frame. `color-scheme` is dark only (meta + CSS). The favicon is always white dots; it no longer flips with the system theme.
+- The light/dark toggle is gone from the header. ThemeProvider no longer reads or writes localStorage and ignores the OS.
+- While checking mobile, I also fixed a pre-existing collapse: turning on Preview tile on a phone made the preview height 0 (the tiled well used `h-full` in a scrolling column with no definite height). The tiled well now has a mobile min-height of `min(100vw, 100dvh - 11rem)`, so the pattern fills a full-width square. Desktop layout is unchanged.
+- Tests: tools/ui-test-v236.cjs (forced dark under a light OS + leftover light preference, no toggle, preview / thumbs / export / library / Preview tile on desktop and mobile). Sheets: /workspace/pixel-lab/review/v236/desktop-dark.png, desktop-patterns-tiled.png, mobile-dark.png, mobile-patterns-tiled.png.
+- Deployed dpl_H1nsEMjEo4X7njCxw7satTo2uTxR (production) -> https://pixel-lab-taupe.vercel.app  assets index-C3j3-XAE.js / index-jqqMsGvo.css / preview-worker-BRVqvl1h.js
 
 ## v2.35 — Globe as line art (Peter t312u)
 - The Globe loader is now a wireframe: a 1-dot circular outline, a 1-dot equator, and two meridians. The dim continent fill and any interior fill are gone — those cells stay as off dots, so the lines read clearly against the grid.

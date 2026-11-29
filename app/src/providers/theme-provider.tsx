@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect } from "react";
 
-type Theme = "light" | "dark" | "system";
-type ResolvedTheme = "light" | "dark";
+type Theme = "dark";
+type ResolvedTheme = "dark";
 
 interface ThemeContextType {
     theme: Theme;
@@ -22,12 +22,24 @@ export const useTheme = (): ThemeContextType => {
     return context;
 };
 
-const isTheme = (v: string | null): v is Theme => v === "light" || v === "dark" || v === "system";
+const ALWAYS_DARK: ThemeContextType = {
+    theme: "dark",
+    resolvedTheme: "dark",
+    setTheme: () => {},
+};
 
-const systemTheme = (): ResolvedTheme =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+const applyDark = (darkModeClass: string) => {
+    document.documentElement.classList.add(darkModeClass);
+    try {
+        localStorage.removeItem("ui-theme");
+    } catch {
+        // ignore quota / private-mode failures
+    }
+};
 
-const resolveTheme = (theme: Theme): ResolvedTheme => (theme === "system" ? systemTheme() : theme);
+if (typeof document !== "undefined") {
+    applyDark("dark-mode");
+}
 
 interface ThemeProviderProps {
     children: ReactNode;
@@ -36,58 +48,13 @@ interface ThemeProviderProps {
      * @default "dark-mode"
      */
     darkModeClass?: string;
-    /**
-     * The default theme to use if no theme is stored in localStorage
-     * @default "system"
-     */
-    defaultTheme?: Theme;
-    /**
-     * The key to use to store the theme in localStorage
-     * @default "ui-theme"
-     */
-    storageKey?: string;
 }
 
-export const ThemeProvider = ({ children, defaultTheme = "system", storageKey = "ui-theme", darkModeClass = "dark-mode" }: ThemeProviderProps) => {
-    const [theme, setThemeState] = useState<Theme>(() => {
-        if (typeof window !== "undefined") {
-            const savedTheme = localStorage.getItem(storageKey);
-            return isTheme(savedTheme) ? savedTheme : defaultTheme;
-        }
-        return defaultTheme;
-    });
-
-    const applyTheme = (next: Theme): ResolvedTheme => {
-        const resolved = resolveTheme(next);
-        document.documentElement.classList.toggle(darkModeClass, resolved === "dark");
-        if (next === "system") localStorage.removeItem(storageKey);
-        else localStorage.setItem(storageKey, next);
-        return resolved;
-    };
-
-    const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
-        typeof window !== "undefined" ? resolveTheme(theme) : "dark",
-    );
-
-    const setTheme = (next: Theme) => {
-        // Apply the class and storage synchronously so the next click sees the real state.
-        setResolvedTheme(applyTheme(next));
-        setThemeState(next);
-    };
-
+/** Pixel Lab is always dark. OS theme and any leftover ui-theme preference are ignored. */
+export const ThemeProvider = ({ children, darkModeClass = "dark-mode" }: ThemeProviderProps) => {
     useEffect(() => {
-        setResolvedTheme(applyTheme(theme));
+        applyDark(darkModeClass);
+    }, [darkModeClass]);
 
-        const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-        const handleChange = () => {
-            if (theme === "system") setResolvedTheme(applyTheme("system"));
-        };
-
-        mediaQuery.addEventListener("change", handleChange);
-        return () => mediaQuery.removeEventListener("change", handleChange);
-        // applyTheme closes over the latest darkModeClass / storageKey via this effect's deps.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [theme, darkModeClass, storageKey]);
-
-    return <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>{children}</ThemeContext.Provider>;
+    return <ThemeContext.Provider value={ALWAYS_DARK}>{children}</ThemeContext.Provider>;
 };

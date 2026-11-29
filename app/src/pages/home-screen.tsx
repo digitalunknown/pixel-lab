@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Moon01, Sun } from "@untitledui/icons";
-import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { ControlsPanel } from "@/components/pixel/controls-panel";
 import { ConfirmDialog, PromptDialog } from "@/components/pixel/dialogs";
 import { ExportPanel } from "@/components/pixel/export-panel";
@@ -11,12 +9,10 @@ import { type LibraryItem, addItem, deleteItem, duplicateItem, loadDraft, loadLi
 import { ART_BY_ID } from "@/lib/pixel/arts";
 import { LOADER_PRESETS, USER_PARAM_KEYS, applyLoaderPreset, clampConfig, kindDefaults } from "@/lib/pixel/presets";
 import type { Config } from "@/lib/pixel/types";
-import { useTheme } from "@/providers/theme-provider";
 
 type Dialog = { type: "save" } | { type: "rename"; item: LibraryItem } | { type: "delete"; item: LibraryItem } | { type: "clear" } | null;
 
 export function HomeScreen() {
-    const { resolvedTheme, setTheme } = useTheme();
     const draft = useMemo(() => loadDraft(), []);
     const [config, setConfig] = useState<Config>(() => draft?.config ?? applyLoaderPreset(LOADER_PRESETS[0]));
     const [name, setName] = useState(draft?.name ?? LOADER_PRESETS[0].name);
@@ -88,20 +84,19 @@ export function HomeScreen() {
     const onClear = useCallback(() => setDialog({ type: "clear" }), []);
 
     const active = items.find((i) => i.id === activeId) ?? null;
-    const isDark = resolvedTheme === "dark";
     const logoConfig: Config = useMemo(() => ({
         ...applyLoaderPreset(LOADER_PRESETS[0]),
         padding: 0.5,
         bg: false,
         showOff: false,
         glowOn: false,
-        colors: [isDark ? "#ffffff" : "#0a0a0a"],
-        colorOff: isDark ? "#4a4a4a" : "#d0d0d0",
-    }), [isDark]);
+        colors: ["#ffffff"],
+        colorOff: "#4a4a4a",
+    }), []);
 
     return (
         <div className="flex min-h-dvh flex-col bg-primary lg:h-dvh">
-            <header className="flex h-14 shrink-0 items-center justify-between border-b border-secondary px-5">
+            <header className="flex h-14 shrink-0 items-center border-b border-secondary px-5">
                 <div className="flex items-center gap-3">
                     <span data-testid="app-logo" data-bg="off" data-off="hidden" data-art="ring" className="inline-flex">
                         <PixelImg config={logoConfig} size={28} />
@@ -110,16 +105,6 @@ export function HomeScreen() {
                         <h1 className="text-md font-semibold text-primary" data-testid="app-title">Pixel Lab</h1>
                         <span className="hidden text-sm text-tertiary sm:inline">Animated dot-matrix icons, loaders and patterns</span>
                     </div>
-                </div>
-                <div className="flex items-center gap-1">
-                    <ButtonUtility
-                        tooltip={isDark ? "Switch to light" : "Switch to dark"}
-                        color="tertiary"
-                        icon={isDark ? Sun : Moon01}
-                        onPress={() => setTheme(isDark ? "light" : "dark")}
-                        data-testid="theme-toggle"
-                        data-theme-current={resolvedTheme}
-                    />
                 </div>
             </header>
 
