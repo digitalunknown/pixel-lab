@@ -184,6 +184,14 @@ export function groupOpacity(s: Scene, g: { p: number; m: number; stops?: Stop[]
 
 const css = (c: [number, number, number, number]) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${c[3]})`;
 
+let glowLayer: AnyCanvas | null = null;
+const getGlowLayer = (w: number, h: number): AnyCanvas => {
+    if (!glowLayer || glowLayer.width !== w || glowLayer.height !== h) glowLayer = makeCanvas(w, h);
+    return glowLayer;
+};
+
+const LARGE_GLOW = 512 * 512;
+
 /** Draw one frame of the loop at time T (seconds since the start of the loop). */
 export function drawScene(ctx: Ctx, s: Scene, T: number) {
     const cfg = s.model.cfg;
@@ -202,6 +210,36 @@ export function drawScene(ctx: Ctx, s: Scene, T: number) {
     if (s.offPath) {
         ctx.fillStyle = css(blend(s, s.offRgb, 0));
         ctx.fill(s.offPath);
+    }
+    const layeredGlow = s.glow && s.w * s.h >= LARGE_GLOW && typeof (ctx as CanvasRenderingContext2D).filter === "string";
+    if (layeredGlow) {
+        const layer = getGlowLayer(s.w, s.h);
+        const lctx = layer.getContext("2d") as Ctx;
+        lctx.setTransform(1, 0, 0, 1, 0, 0);
+        lctx.globalAlpha = 1;
+        lctx.clearRect(0, 0, s.w, s.h);
+        lctx.setTransform(s.scale, 0, 0, s.scale, 0, 0);
+        for (const g of s.groups) {
+            const o = groupOpacity(s, g, T);
+            const lift = Math.max(0, Math.min(1, (o - cfg.floor) / Math.max(0.001, 1 - cfg.floor)));
+            if (lift > 0.01) {
+                lctx.fillStyle = `rgba(${g.on[0]},${g.on[1]},${g.on[2]},${(lift * s.glowPeak).toFixed(3)})`;
+                lctx.fill(g.path);
+            }
+        }
+        const main = ctx as CanvasRenderingContext2D;
+        main.setTransform(1, 0, 0, 1, 0, 0);
+        main.filter = `blur(${Math.max(0.01, s.glowBlur).toFixed(2)}px)`;
+        main.drawImage(layer as CanvasImageSource, 0, 0);
+        main.filter = "none";
+        main.setTransform(s.scale, 0, 0, s.scale, 0, 0);
+        for (const g of s.groups) {
+            const o = groupOpacity(s, g, T);
+            const c = blend(s, g.on, o, g.overlay);
+            main.fillStyle = css(c);
+            main.fill(g.path);
+        }
+        return;
     }
     // lit cells: each group (same phase / speed / colour) is filled ONCE with its blended colour
     for (const g of s.groups) {

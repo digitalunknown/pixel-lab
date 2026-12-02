@@ -2,9 +2,17 @@
 - Source: /workspace/pixel-lab/app  (Vite + React + TS + Untitled UI)
 - Tests: /workspace/pixel-lab/tools  (verify.cjs = export round-trip, ui-test.cjs = UI/library/clipboard, sheet.cjs = loader contact sheet). Rebuild lib bundle first: npx esbuild lib-entry.ts --bundle --platform=node --format=cjs --outfile=lib.cjs
 - Screenshots: /workspace/pixel-lab/screenshots
-- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_H1nsEMjEo4X7njCxw7satTo2uTxR)
+- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_4gK5XuPacLFGJXukZDnXr2QzVend)
 - Redeploy: npm run build in app/, then create_deployment with $file: refs (max 4 symbolic args per call; inline vercel.json rewrite).
 - GitHub: private repo https://github.com/digitalunknown/pixel-lab (main). Vercel Git is not connected yet (Peter still needs to click Connect on the project Git settings).
+
+## v2.37 — Chrome smoothness (Peter t314u)
+- Chrome felt laggy; Safari was fine. Profiling at 1440×900 / DPR 2 showed the main 96px preview canvas was cheap (198×198, worker). The cost was the sidebar: 58 live SVG `<img>`s, 57 of them with `color-mix()` fills and `filter: drop-shadow()`, plus two with running CSS keyframes (the header logo and the selected motion tile). Hiding those thumbs cut Chromium main-thread TaskDuration at 4× CPU from ~709ms / 3s to ~97ms. Safari handles those SVG filters cheaply; Blink does not.
+- Still thumbs are now rasterized once through the same canvas renderer as the preview and shown as PNGs (no live SVG filters in the UI). Only the few playing thumbs (logo + selected / hovered motion tile) use a small main-thread canvas. Exports are unchanged (SVG+CSS still uses color-mix and keyframes). Visuals match the previous thumbs.
+- Also fixed the retina Preview tile blank field: Chrome composites a blank OffscreenCanvas at 2048px or wider. The tiled bitmap now caps each side at 2047 and stays on the worker, so a 1440@2x well still paints (a ~6% scale-up) at 60 fps. A one-pass `ctx.filter` blur is used only on large glow frames; the default 96px preview still uses the original per-group `shadowBlur` (export parity).
+- Idle TaskDuration (3s, Chromium 1440×900 DPR 2): 258ms → 67ms unthrottled; 709ms → 189ms at 4× CPU. Tiled preview at that size now paints (max channel 253) at 60.2 fps / 81ms task in 3s (v2.36's worker canvas was 2048×1304 and composited blank).
+- Tests: tools/ui-test-v237.cjs. Shots: /workspace/pixel-lab/review/v237/ (before/after presets, motion, header, desktop, tiled). Profile: review/v237/profile-v236-prod.json, profile-v237-local.json.
+- Deployed dpl_4gK5XuPacLFGJXukZDnXr2QzVend (production) -> https://pixel-lab-taupe.vercel.app  assets index-BxB_6wns.js / index-jqqMsGvo.css / preview-worker-CCMrczDY.js
 
 ## v2.36 — Always dark; no theme toggle (Peter t313u)
 - Pixel Lab is always dark. It no longer follows the OS theme (`prefers-color-scheme`) or a saved `ui-theme` preference. The Untitled UI `dark-mode` class is on `<html>` from the first byte, with a head script that also forces it and clears any leftover preference, so a previous "light" setting cannot flash a light frame. `color-scheme` is dark only (meta + CSS). The favicon is always white dots; it no longer flips with the system theme.

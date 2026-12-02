@@ -5,7 +5,9 @@ import type { FromWorker, ToWorker } from "@/lib/pixel/preview-worker";
 import type { Config } from "@/lib/pixel/types";
 
 const MAX_PX = 1536;
-const MAX_WELL_PX = 2048;
+/** Cap tiled preview memory (~32MB RGBA) and each OffscreenCanvas side. Chrome composites a blank worker canvas at 2048px or wider. */
+const MAX_WELL_PIXELS = 8_000_000;
+const MAX_OFFSCREEN_SIDE = 2047;
 
 interface Props {
     config: Config;
@@ -25,8 +27,8 @@ interface Engine {
 
 type Ready = (seq: number, w: number, h: number) => void;
 
-function createEngine(canvas: HTMLCanvasElement, onReady: Ready, onFrame?: (dt: number) => void): Engine & { mode: "worker" | "main" } {
-    const canWorker = typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in canvas && !new URLSearchParams(location.search).has("nocanvasworker");
+function createEngine(canvas: HTMLCanvasElement, onReady: Ready, onFrame?: (dt: number) => void, forceMain = false): Engine & { mode: "worker" | "main" } {
+    const canWorker = !forceMain && typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in canvas && !new URLSearchParams(location.search).has("nocanvasworker");
     if (canWorker) {
         try {
             const worker = new Worker(new URL("../../lib/pixel/preview-worker.ts", import.meta.url), { type: "module" });
@@ -75,6 +77,8 @@ export const PixelCanvas = memo(function PixelCanvas({ config, size, restartKey 
     const seq = useRef(0);
     const cssSizes = useRef(new Map<number, { w: number; h: number }>());
     const latest = useRef({ config, size });
+    const destRef = useRef<{ w: number; h: number } | undefined>(undefined);
+    const tilePxWRef = useRef(0);
     const [wellPx, setWellPx] = useState({ w: 0, h: 0 });
 
     const model = useMemo(() => buildModel(config), [config]);
@@ -88,13 +92,24 @@ export const PixelCanvas = memo(function PixelCanvas({ config, size, restartKey 
     // Beyond the cap the (already huge) preview is scaled up slightly instead.
     const pxW = Math.min(MAX_PX, Math.max(1, Math.round(cssW * dpr)));
     const cssH = cssW * (model.viewH / model.viewW);
-    const wellDpr = wellPx.w > 0 ? Math.min(MAX_WELL_PX / wellPx.w, dpr) : dpr;
+    const wellDpr =
+        wellPx.w > 0 && wellPx.h > 0
+            ? Math.min(
+                dpr,
+                Math.sqrt(MAX_WELL_PIXELS / (wellPx.w * wellPx.h)),
+                MAX_OFFSCREEN_SIDE / wellPx.w,
+                MAX_OFFSCREEN_SIDE / wellPx.h,
+            )
+            : dpr;
     const dest = fillWell && wellPx.w > 0 && wellPx.h > 0
         ? { w: Math.max(1, Math.round(wellPx.w * wellDpr)), h: Math.max(1, Math.round(wellPx.h * wellDpr)) }
         : undefined;
+    const destCapped = !!(dest && wellDpr < dpr - 0.01);
     const tilePxW = dest ? Math.max(1, Math.round(cssW * dest.w / wellPx.w)) : pxW;
     const tileMetrics = dest ? tileGridMetrics(config, tilePxW, dest.w, dest.h) : null;
     latest.current = { config, size };
+    destRef.current = dest;
+    tilePxWRef.current = tilePxW;
 
     // Measure the host when we are filling it with repeated tiles.
     useEffect(() => {
@@ -126,9 +141,10 @@ export const PixelCanvas = memo(function PixelCanvas({ config, size, restartKey 
             canvas.style.width = "100%";
             canvas.style.height = "100%";
             canvas.setAttribute("data-px", `${w}x${h}`);
-        });
+        }, undefined, false);
         engine.current = eng;
         canvas.setAttribute("data-engine", eng.mode);
+        canvas.setAttribute("data-capped", destCapped ? "1" : "0");
         const io = new IntersectionObserver((es) => eng.setVisible(es[es.length - 1].isIntersecting && document.visibilityState !== "hidden"), { rootMargin: "64px" });
         io.observe(el);
         const vis = () => eng.setVisible(document.visibilityState !== "hidden");
@@ -140,8 +156,9 @@ export const PixelCanvas = memo(function PixelCanvas({ config, size, restartKey 
         const h0 = Math.round((latest.current.size * d) / hc);
         const w0 = Math.abs((h0 * hc) / d - latest.current.size) / latest.current.size <= 0.08 && h0 >= 1 ? (h0 * hc) / d : latest.current.size;
         seq.current++;
+        const d0 = destRef.current;
         cssSizes.current.set(seq.current, { w: w0, h: w0 * (m.viewH / m.viewW) });
-        eng.set(latest.current.config, Math.min(MAX_PX, Math.round(w0 * d)), seq.current);
+        eng.set(latest.current.config, d0 ? tilePxWRef.current : Math.min(MAX_PX, Math.round(w0 * d)), seq.current, d0);
         canvas.setAttribute("data-config", JSON.stringify(latest.current.config));
         return () => {
             io.disconnect();
@@ -164,6 +181,7 @@ export const PixelCanvas = memo(function PixelCanvas({ config, size, restartKey 
         engine.current?.set(config, tilePxW, seq.current, dest);
         canvasRef.current?.setAttribute("data-config", JSON.stringify(config)); // test / inspection hook: the exact config being drawn
         canvasRef.current?.setAttribute("data-tiled", dest ? "on" : "off");
+        canvasRef.current?.setAttribute("data-capped", destCapped ? "1" : "0");
         if (tileMetrics) {
             canvasRef.current?.setAttribute("data-cell-px", String(tileMetrics.cellPx));
             canvasRef.current?.setAttribute("data-period-x", String(tileMetrics.periodX));

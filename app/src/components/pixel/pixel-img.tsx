@@ -1,6 +1,7 @@
-import { memo, useEffect, useMemo, useState, useSyncExternalStore, type RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { buildScene, drawScene } from "@/lib/pixel/canvas-scene";
+import { PreviewEngine } from "@/lib/pixel/canvas-engine";
 import { buildModel } from "@/lib/pixel/model";
-import { renderSvg, svgDataUri } from "@/lib/pixel/svg";
 import { isFlame, isRocket, isUsFlag } from "@/lib/pixel/special";
 import type { Config } from "@/lib/pixel/types";
 
@@ -49,45 +50,105 @@ interface Built {
     halfCells: number;
 }
 
-// Rendering an SVG string is the expensive part of a React render here, and many <PixelImg>s receive a freshly built
-// (but identical) config object on every render. Cache by VALUE so identical configs are only ever rendered once.
+// Still thumbs are rasterized once through the same canvas renderer as the main preview, then shown as a PNG.
+// Chrome (unlike Safari) is very slow when dozens of live SVGs use color-mix() + drop-shadow filters, even as <img>s.
 const CACHE = new Map<string, Built>();
 const CACHE_MAX = 400;
 
-function build(config: Config, animate: boolean): Built {
-    // `size` only sets the <img> width (applied via CSS below), never the artwork: keep it out of the cache key so dragging the size slider reuses one SVG.
-    config = { ...config, size: 0 };
-    const key = (animate ? "a" : "s") + JSON.stringify(config);
+let scratch: HTMLCanvasElement | null = null;
+const getScratch = () => {
+    if (typeof document === "undefined") return null;
+    if (!scratch) scratch = document.createElement("canvas");
+    return scratch;
+};
+
+function configKey(config: Config): string {
+    return JSON.stringify({ ...config, size: 0 });
+}
+
+function rasterStill(config: Config, cssW: number, dpr: number): Built {
+    const key = `s${dpr}|${cssW}|` + configKey(config);
     const hit = CACHE.get(key);
     if (hit) return hit;
     const model = buildModel(config);
-    // A still frame is shown paused at ~35% of the loop, where most rhythms are at a recognisable pose.
-    const { svg } = renderSvg(config, { reducedMotion: false, xmlns: true, freeze: animate ? undefined : 0.35 }, model);
-    const built = { src: svgDataUri(svg), ratio: model.viewH / model.viewW, halfCells: model.cellsX * 2 };
+    const pxW = Math.max(1, Math.round(cssW * dpr));
+    const scene = buildScene(config, pxW);
+    const canvas = getScratch();
+    if (!canvas) {
+        return { src: "", ratio: model.viewH / model.viewW, halfCells: model.cellsX * 2 };
+    }
+    canvas.width = scene.w;
+    canvas.height = scene.h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { src: "", ratio: model.viewH / model.viewW, halfCells: model.cellsX * 2 };
+    const t = config.rhythm === "none" ? 0 : 0.35 * config.duration;
+    drawScene(ctx, scene, t);
+    const built = { src: canvas.toDataURL("image/png"), ratio: scene.h / Math.max(1, scene.w), halfCells: model.cellsX * 2 };
     if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value as string);
     CACHE.set(key, built);
     return built;
 }
 
-/** Renders exactly the SVG that the "SVG + CSS" export produces (small sizes drop the invisible glow layer to halve the animated elements). */
+/** A tiny main-thread canvas preview. Used only for the few thumbs that are actually playing (selected motion, hover, logo). */
+function LivePixelCanvas({ config, width, height, className, restartKey }: { config: Config; width: number; height: number; className?: string; restartKey?: number }) {
+    const ref = useRef<HTMLCanvasElement>(null);
+    const key = configKey(config);
+    useEffect(() => {
+        const canvas = ref.current;
+        if (!canvas) return;
+        const eng = new PreviewEngine(
+            canvas,
+            () => performance.now(),
+            (cb) => requestAnimationFrame(cb),
+            (id) => cancelAnimationFrame(id),
+        );
+        const dpr = window.devicePixelRatio || 1;
+        const pxW = Math.max(1, Math.round(width * dpr));
+        const r = eng.set(config, pxW);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        canvas.setAttribute("data-px", `${r.w}x${r.h}`);
+        canvas.setAttribute("data-engine", "main");
+        canvas.setAttribute("data-live", "1");
+        const io = new IntersectionObserver((es) => eng.setVisible(es[es.length - 1].isIntersecting && document.visibilityState !== "hidden"), { rootMargin: "32px" });
+        io.observe(canvas);
+        const vis = () => eng.setVisible(document.visibilityState !== "hidden");
+        document.addEventListener("visibilitychange", vis);
+        return () => {
+            io.disconnect();
+            document.removeEventListener("visibilitychange", vis);
+            eng.destroy();
+        };
+        // config is captured via `key`
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key, width, height, restartKey]);
+    return <canvas ref={ref} role="img" aria-hidden className={className} data-testid="pixel-live" style={{ width, height, maxWidth: "none", display: "block" }} />;
+}
+
+/** Renders a still or live thumb that matches the main preview, without putting live SVG filters in the DOM. */
 export const PixelImg = memo(function PixelImg({ config, size, className, restartKey, animate = true }: Props) {
     const { hot, handlers } = useHot();
     const hover = animate === "hover";
     // Flag, Rocket and Flame thumbs stay still: an animated SVG would inject occupancy keyframes into each 44px tile.
     const run = isUsFlag(config) || isRocket(config) || isFlame(config) ? false : hover ? hot : animate;
-    // Still show glow on small thumbs so they match the preview and export; blur is light under 48px but visible.
-    const { src, ratio, halfCells } = build(config, run);
-    // Snap the rendered width so every half-cell is a whole number of DEVICE pixels (crisp, identical dot spacing on
-    // retina and non-retina), as long as that stays within 8% of the requested size.
     const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+    const model = useMemo(() => buildModel(config), [config]);
+    const halfCells = model.cellsX * 2;
     const half = Math.round((size * dpr) / halfCells);
     const snapped = half >= 1 ? (half * halfCells) / dpr : size;
     const width = Math.abs(snapped - size) / size <= 0.08 ? snapped : size;
-    const style = useMemo(() => ({ width, height: width * ratio, maxWidth: "none" as const }), [width, ratio]);
+    const ratio = model.viewH / model.viewW;
+    const height = width * ratio;
+    const style = useMemo(() => ({ width, height, maxWidth: "none" as const }), [width, height]);
     const hoverProps = hover ? { tabIndex: 0, ...handlers } : {};
-    return <img key={restartKey} src={src} alt="" draggable={false} className={className} style={style} {...hoverProps} />;
-});
 
+    if (run) {
+        return <LivePixelCanvas key={restartKey} config={config} width={width} height={height} className={className} restartKey={restartKey} />;
+    }
+
+    const { src } = rasterStill(config, width, dpr);
+    return <img key={restartKey} src={src} alt="" draggable={false} className={className} style={style} data-thumb="still" {...hoverProps} />;
+});
 
 /** True when `ref` is at least half on screen. Used so motion tiles can play on mobile, where there is no hover. */
 export function useInView(ref: RefObject<Element | null>, enabled: boolean) {
