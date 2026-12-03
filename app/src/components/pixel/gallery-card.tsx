@@ -5,7 +5,7 @@ import { GalleryExportDialog } from "@/components/pixel/gallery-export-dialog";
 import { PixelImg, useInView, useLiveSlot } from "@/components/pixel/pixel-img";
 import type { GalleryExample } from "@/lib/pixel/catalog";
 import { withExportSize } from "@/lib/pixel/catalog";
-import { DEFAULT_PREVIEW_SIZE } from "@/lib/pixel/presets";
+import { DEFAULT_PREVIEW_SIZE, viewCells } from "@/lib/pixel/presets";
 import type { Config } from "@/lib/pixel/types";
 
 export function GalleryCard({
@@ -17,7 +17,8 @@ export function GalleryCard({
     onSave: (name: string, config: Config) => void;
     onRemix: (name: string, config: Config, sourceId: string) => void;
 }) {
-    const [size, setSize] = useState(example.config.size || DEFAULT_PREVIEW_SIZE);
+    const natural = example.config.size || DEFAULT_PREVIEW_SIZE;
+    const [size, setSize] = useState(natural);
     const [exportOpen, setExportOpen] = useState(false);
     const [saved, setSaved] = useState(false);
     const cfg = useMemo(() => withExportSize(example.config, size), [example, size]);
@@ -26,7 +27,7 @@ export function GalleryCard({
     const well = useRef<HTMLDivElement>(null);
     const inView = useInView(ref, true, { threshold: 0.2, rootMargin: "64px" });
     const live = useLiveSlot(inView);
-    const [wellSize, setWellSize] = useState(160);
+    const [wellSize, setWellSize] = useState(0);
 
     useEffect(() => {
         const el = well.current;
@@ -36,7 +37,7 @@ export function GalleryCard({
             if (s > 0) setWellSize(s);
         });
         ro.observe(el);
-        setWellSize(Math.max(64, Math.floor(Math.min(el.clientWidth || 160, el.clientHeight || 160))));
+        setWellSize(Math.floor(Math.min(el.clientWidth || 0, el.clientHeight || 0)));
         return () => ro.disconnect();
     }, []);
 
@@ -46,9 +47,12 @@ export function GalleryCard({
         return () => clearTimeout(t);
     }, [saved]);
 
-    // Desktop grid cells stay modest (many can be on screen). A one-column phone card is larger, but only one or two animate.
-    const cap = wellSize > 280 ? 260 : 160;
-    const draw = Math.max(64, Math.min(cap, wellSize - 16));
+    // Fixed Builder pitch: never scale the grid up to fill the card. Shrink only if the well is tighter than the natural size.
+    const cells = viewCells(example.config);
+    const naturalH = natural * (cells.cellsY / Math.max(1, cells.cellsX));
+    const inset = wellSize > 0 ? Math.max(8, wellSize - 8) : Infinity;
+    const fit = Math.min(1, inset / natural, inset / naturalH);
+    const draw = Math.max(8, Math.round(natural * fit));
 
     return (
         <article
@@ -56,13 +60,17 @@ export function GalleryCard({
             data-testid="gallery-card"
             data-example={example.id}
             data-tab={example.tab}
-            data-grid={example.config.cols}
+            data-grid={`${example.config.cols}x${example.config.rows}`}
+            data-cols={example.config.cols}
+            data-rows={example.config.rows}
             data-duration={example.config.duration}
             data-color={example.config.colors[0]}
+            data-art-size={natural}
+            data-show-off={example.config.showOff ? "1" : "0"}
             className="flex flex-col gap-3 rounded-xl bg-secondary p-3 sm:p-4"
         >
             <div ref={well} className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-primary" data-testid="gallery-preview">
-                <PixelImg config={cfg} size={draw} animate={live} playSpecial dprCap={1} />
+                <PixelImg config={example.config} size={draw} animate={live} playSpecial stillPhase={example.stillPhase} dprCap={draw <= 128 ? 2 : 1} />
             </div>
             <div className="flex items-center justify-between gap-2">
                 <h3 className="min-w-0 truncate text-sm font-medium text-primary" data-testid="gallery-card-title">{example.name}</h3>

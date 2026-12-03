@@ -169,7 +169,7 @@ function ControlsPanelImpl({ config: c, presetId, dirty, onChange, onReplace, ti
                 <BgSwatches bg={c.bg} colorBg={c.colorBg} onChange={(p) => set(p)} />
                 <FieldGroup testId="group-color-switches">
                     <div data-testid="color-off">
-                        <SwitchField label="Show off dots" value={c.showOff} onChange={(v) => set({ showOff: v })} />
+                        <SwitchField label="Off dots" value={c.showOff} onChange={(v) => set({ showOff: v })} />
                     </div>
                     <div data-testid="color-glow">
                         <SwitchField label="Glow" value={c.glowOn} onChange={(v) => set({ glowOn: v })} />

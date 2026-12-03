@@ -2,9 +2,20 @@
 - Source: /workspace/pixel-lab/app  (Vite + React + TS + Untitled UI)
 - Tests: /workspace/pixel-lab/tools  (verify.cjs = export round-trip, ui-test.cjs = UI/library/clipboard, sheet.cjs = loader contact sheet). Rebuild lib bundle first: npx esbuild lib-entry.ts --bundle --platform=node --format=cjs --outfile=lib.cjs
 - Screenshots: /workspace/pixel-lab/screenshots
-- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_YYqdWE2cyzxp9iMEHhArQ5iPy86u)
+- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_FNs7eA6Agq5vEVNmEtaARnM2Cq6J)
 - Redeploy: npm run build in app/, then create_deployment with $file: refs (max 4 symbolic args per call; inline vercel.json rewrite).
 - GitHub: private repo https://github.com/digitalunknown/pixel-lab (main). Vercel Git is not connected yet (Peter still needs to click Connect on the project Git settings).
+
+
+## v2.40 — natural pitch, non-square grids, optional off dots (Peter t320u, t321u, t322u)
+- Gallery cards no longer scale the grid to fill the well. Dots use a fixed pitch that matches a default 9×9 artwork in the Builder's 96px preview (96 / 11 ≈ 8.73 CSS px per cell). A 3×3 loader is a tiny mark centered in a uniform card; a 21×21 pattern is larger, up to the well. `config.size` is baked to that natural width so Export and Remix keep the same pitch.
+- Baked grids can be non-square. Wide bars: Typing 9×3, Equalizer and Wave 9×5, Corner scan 9×5, Rain 15×7, Typewriter and Monitor 15×5, Aventador 13×7. Tall: DNA 7×15. Square for spinners, icons, Globe, and most scenes. Patterns stay square so they tile. The engine, canvas renderer, and all four export formats already treated `cols` and `rows` independently; Remix carries both, and Builder already had separate Columns and Rows sliders (Shape section).
+- Tiny loaders go down to 3×3 (Breathe, the Dot icon) and 5×5 (Orbit, Sonar). Globe is back on the thin-line 9×9. Arrows, chevrons, Check and Close are 9×9 so they read as arrows, not scattered dots. Plus grid and Crosshatch are 15×15 (a multiple of their period-3 motif) so they no longer look sparse.
+- Off (unlit) dots can be hidden per example. Loaders and icons that are a lit shape — Orbit, Halo, Sparkle, Sonar, Seek, Typing, Heartbeat, Spokes, Breathe, Bullseye, DNA, Arcs, Triangle, Fireworks, Ripple, Aventador, Globe, and all icons — bake `showOff: false`. Equalizer, Wave, Rain, Typewriter, Monitor, Corner scan, every pattern, and the colour-locked More scenes keep the matrix. The canvas renderer, SVG/React/HTML/SwiftUI exports, Save and Remix all honour `showOff`. Builder already had the control; the switch is now labelled "Off dots".
+- Still frames: Typing 20% (two dots lit), Breathe and Triangle at the start of the loop, Fireworks at the burst (55%), Ripple at a full ring (50%), Corner scan at 20%.
+- Chrome, same 1440×900 DPR 2 / 3s idle as v2.39: TaskDuration 734ms → 603ms unthrottled, 2656ms → 2380ms at 4× CPU. Unthrottled stays at 60fps; 4× is 58.7fps (v2.39 was 58.8). Smaller natural-size canvases, plus DPR 2 only for arts ≤128px and 1× for larger patterns, are the reason. 8 live gallery cards + the header logo.
+- Tests: tools/ui-test-v240.cjs (all passed). Shots: /workspace/pixel-lab/review/v240/desktop-gallery.png, mobile-gallery.png, contact-sheet.png (true gallery pitch, true aspect, uniform cards). Profile: review/v240/profile-v240-local.json.
+- Deployed dpl_FNs7eA6Agq5vEVNmEtaARnM2Cq6J (production) -> https://pixel-lab-taupe.vercel.app  assets index-CEHnDg7C.js / index-BdAAV6ja.css / preview-worker-CCMrczDY.js
 
 ## v2.39 — gallery cards, baked size/colour/speed (Peter t317u, t318u, t319u)
 - Gallery is a scrolling grid again, not a carousel. On a phone there is one card per row and you scroll down the list. On desktop it is 2 / 3 / 4 columns from `sm` / `lg` / `xl`. Filter tabs (All / Loaders / Icons / Patterns / More) are unchanged.

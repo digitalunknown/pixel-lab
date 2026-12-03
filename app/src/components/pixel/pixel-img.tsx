@@ -23,8 +23,10 @@ interface Props {
     * Gallery cards pass true so those examples can play.
     */
     playSpecial?: boolean;
-    /** Cap devicePixelRatio for this canvas (gallery cards use 1.5 to keep Chrome cheap). */
+    /** Cap devicePixelRatio for this canvas. */
     dprCap?: number;
+    /** Still-frame phase (0–1 of the loop). Default 0.35. */
+    stillPhase?: number;
 }
 
 // Only one hover-animated image runs at a time.
@@ -74,8 +76,8 @@ function configKey(config: Config): string {
     return JSON.stringify({ ...config, size: 0 });
 }
 
-function rasterStill(config: Config, cssW: number, dpr: number): Built {
-    const key = `s${dpr}|${cssW}|` + configKey(config);
+function rasterStill(config: Config, cssW: number, dpr: number, stillPhase = 0.35): Built {
+    const key = `s${dpr}|${cssW}|${stillPhase}|` + configKey(config);
     const hit = CACHE.get(key);
     if (hit) return hit;
     const model = buildModel(config);
@@ -89,7 +91,7 @@ function rasterStill(config: Config, cssW: number, dpr: number): Built {
     canvas.height = scene.h;
     const ctx = canvas.getContext("2d");
     if (!ctx) return { src: "", ratio: model.viewH / model.viewW, halfCells: model.cellsX * 2 };
-    const t = config.rhythm === "none" ? 0 : 0.35 * config.duration;
+    const t = config.rhythm === "none" ? 0 : stillPhase * config.duration;
     drawScene(ctx, scene, t);
     const built = { src: canvas.toDataURL("image/png"), ratio: scene.h / Math.max(1, scene.w), halfCells: model.cellsX * 2 };
     if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value as string);
@@ -134,7 +136,7 @@ function LivePixelCanvas({ config, width, height, className, restartKey, dprCap 
 }
 
 /** Renders a still or live thumb that matches the main preview, without putting live SVG filters in the DOM. */
-export const PixelImg = memo(function PixelImg({ config, size, className, restartKey, animate = true, playSpecial = false, dprCap }: Props) {
+export const PixelImg = memo(function PixelImg({ config, size, className, restartKey, animate = true, playSpecial = false, dprCap, stillPhase = 0.35 }: Props) {
     const { hot, handlers } = useHot();
     const hover = animate === "hover";
     // Flag, Rocket and Flame stay still in picker thumbs; Gallery cards opt in with playSpecial.
@@ -156,7 +158,7 @@ export const PixelImg = memo(function PixelImg({ config, size, className, restar
         return <LivePixelCanvas key={restartKey} config={config} width={width} height={height} className={className} restartKey={restartKey} dprCap={dprCap} />;
     }
 
-    const { src } = rasterStill(config, width, dpr);
+    const { src } = rasterStill(config, width, dpr, stillPhase);
     return <img key={restartKey} src={src} alt="" draggable={false} className={className} style={style} data-thumb="still" {...hoverProps} />;
 });
 

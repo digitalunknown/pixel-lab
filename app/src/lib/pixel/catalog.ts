@@ -1,5 +1,5 @@
 import { artsOfKind } from "./arts";
-import { MAIN_LOADER_PRESETS, MORE_LOADER_PRESETS, applyLoaderPreset, clampConfig, kindDefaults } from "./presets";
+import { DEFAULT_PREVIEW_SIZE, DENSITY, MAIN_LOADER_PRESETS, MORE_LOADER_PRESETS, applyLoaderPreset, clampConfig, kindDefaults, viewCells } from "./presets";
 import { isColorLocked } from "./special";
 import type { Config } from "./types";
 
@@ -11,6 +11,8 @@ export interface GalleryExample {
     name: string;
     /** Baked, finished config. Never mutate this object. */
     config: Config;
+    /** Still-frame phase (0–1) for thumbs and contact sheets. Default 0.35. */
+    stillPhase?: number;
 }
 
 export const GALLERY_FILTERS = [
@@ -39,10 +41,27 @@ export const BAKE_COLORS = {
     red: "#ff2d2d",
 } as const;
 
+/**
+ * CSS px per model cell, matching a default 9×9 artwork in the 96px Builder preview.
+ * Gallery cards use this fixed pitch so a 3×3 loader stays tiny and a 21×21 pattern is larger.
+ */
+export const GALLERY_PITCH = DEFAULT_PREVIEW_SIZE / viewCells({ ...DENSITY, glow: 0 }).cellsX;
+
+/** Natural CSS width of an artwork at the gallery pitch (glow reserve included). */
+export function galleryArtSize(c: Pick<Config, "cols" | "rows" | "dotSize" | "gap" | "padding" | "glow">): number {
+    return Math.max(8, Math.round(GALLERY_PITCH * viewCells(c).cellsX));
+}
+
 type Bake = {
+    /** Square shorthand. Ignored on a side when `cols` or `rows` is set. */
     grid?: number;
+    cols?: number;
+    rows?: number;
     color?: string;
     duration?: number;
+    stillPhase?: number;
+    /** When false, unlit dots are hidden so only the lit shape remains. Default true. */
+    showOff?: boolean;
 };
 
 /**
@@ -50,40 +69,43 @@ type Bake = {
  * Colour-locked More scenes are omitted (they stay on their 9×9 locked palettes).
  */
 const BAKES: Record<string, Bake> = {
-    "loader:orbit": { grid: 7, color: BAKE_COLORS.blue, duration: 1.1 },
-    "loader:halo": { grid: 11, color: BAKE_COLORS.white, duration: 2.4 },
-    "loader:sparkle": { grid: 13, color: BAKE_COLORS.yellow, duration: 1.6 },
-    "loader:seek": { grid: 9, color: BAKE_COLORS.lime, duration: 1.05 },
-    "loader:sonar": { grid: 13, color: BAKE_COLORS.blue, duration: 2 },
-    "loader:arrow": { grid: 7, color: BAKE_COLORS.red, duration: 1 },
-    "loader:typing": { grid: 9, color: BAKE_COLORS.white, duration: 0.85 },
-    "loader:heartbeat": { grid: 9, color: BAKE_COLORS.red, duration: 1.15 },
-    "loader:equalizer": { grid: 11, color: BAKE_COLORS.lime, duration: 1.15 },
-    "loader:wave": { grid: 11, color: BAKE_COLORS.blue, duration: 0.8 },
-    "loader:spokes": { grid: 9, color: BAKE_COLORS.yellow, duration: 1.45 },
-    "loader:breathe": { grid: 7, color: BAKE_COLORS.white, duration: 3.2 },
-    "loader:rain": { grid: 15, color: BAKE_COLORS.blue, duration: 1.35 },
-    "loader:type": { grid: 13, color: BAKE_COLORS.lime, duration: 2.8 },
-    "loader:bullseye": { grid: 11, color: BAKE_COLORS.red, duration: 1.9 },
-    "loader:monitor": { grid: 11, color: BAKE_COLORS.lime, duration: 1.25 },
-    "loader:dna": { grid: 13, color: BAKE_COLORS.blue, duration: 2.1 },
-    "loader:arcs": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.4 },
-    "loader:triangle": { grid: 9, color: BAKE_COLORS.red, duration: 1.45 },
-    "loader:fireworks": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.7 },
-    "loader:pond": { grid: 17, color: BAKE_COLORS.blue, duration: 2.8 },
-    "loader:aventador": { grid: 9, color: BAKE_COLORS.red, duration: 2 },
-    "loader:globe": { grid: 13, color: BAKE_COLORS.white, duration: 3.2 },
+    // Square for spinners, icons and scenes. Wide bars for progress / scan / type.
+    // Tiny 3×3 and 5×5 loaders read as small marks at the fixed gallery pitch.
+    "loader:orbit": { grid: 5, color: BAKE_COLORS.blue, duration: 1.1, showOff: false },
+    "loader:halo": { grid: 9, color: BAKE_COLORS.white, duration: 2.4, showOff: false },
+    "loader:sparkle": { grid: 13, color: BAKE_COLORS.yellow, duration: 1.6, showOff: false },
+    "loader:seek": { cols: 9, rows: 5, color: BAKE_COLORS.lime, duration: 1.05, stillPhase: 0.2, showOff: true },
+    "loader:sonar": { grid: 5, color: BAKE_COLORS.blue, duration: 2, showOff: false },
+    "loader:arrow": { grid: 9, color: BAKE_COLORS.red, duration: 1, showOff: false },
+    "loader:typing": { cols: 9, rows: 3, color: BAKE_COLORS.white, duration: 0.85, stillPhase: 0.2, showOff: false },
+    "loader:heartbeat": { grid: 9, color: BAKE_COLORS.red, duration: 1.15, showOff: false },
+    "loader:equalizer": { cols: 9, rows: 5, color: BAKE_COLORS.lime, duration: 1.15, showOff: true },
+    "loader:wave": { cols: 9, rows: 5, color: BAKE_COLORS.blue, duration: 0.8, showOff: true },
+    "loader:spokes": { grid: 9, color: BAKE_COLORS.yellow, duration: 1.45, showOff: false },
+    "loader:breathe": { grid: 3, color: BAKE_COLORS.white, duration: 3.2, stillPhase: 0, showOff: false },
+    "loader:rain": { cols: 15, rows: 7, color: BAKE_COLORS.blue, duration: 1.35, showOff: true },
+    "loader:type": { cols: 15, rows: 5, color: BAKE_COLORS.lime, duration: 2.8, showOff: true },
+    "loader:bullseye": { grid: 9, color: BAKE_COLORS.red, duration: 1.9, showOff: false },
+    "loader:monitor": { cols: 15, rows: 5, color: BAKE_COLORS.lime, duration: 1.25, showOff: true },
+    "loader:dna": { cols: 7, rows: 15, color: BAKE_COLORS.blue, duration: 2.1, showOff: false },
+    "loader:arcs": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.4, showOff: false },
+    "loader:triangle": { grid: 9, color: BAKE_COLORS.red, duration: 1.45, stillPhase: 0, showOff: false },
+    "loader:fireworks": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.7, stillPhase: 0.55, showOff: false },
+    "loader:pond": { grid: 17, color: BAKE_COLORS.blue, duration: 2.8, stillPhase: 0.5, showOff: false },
+    "loader:aventador": { cols: 13, rows: 7, color: BAKE_COLORS.red, duration: 2, showOff: false },
+    "loader:globe": { grid: 9, color: BAKE_COLORS.white, duration: 2.8, showOff: false },
 
-    "icon:arrow-right": { grid: 7, color: BAKE_COLORS.blue, duration: 1.8 },
-    "icon:arrow-left": { grid: 7, color: BAKE_COLORS.blue, duration: 1.8 },
-    "icon:arrow-up": { grid: 7, color: BAKE_COLORS.lime, duration: 1.8 },
-    "icon:arrow-down": { grid: 7, color: BAKE_COLORS.lime, duration: 1.8 },
-    "icon:chevron-right": { grid: 7, color: BAKE_COLORS.yellow, duration: 2 },
-    "icon:chevron-left": { grid: 7, color: BAKE_COLORS.yellow, duration: 2 },
-    "icon:chevron-up": { grid: 7, color: BAKE_COLORS.white, duration: 2 },
-    "icon:chevron-down": { grid: 7, color: BAKE_COLORS.white, duration: 2 },
-    "icon:check": { grid: 7, color: BAKE_COLORS.lime, duration: 2.2 },
-    "icon:close": { grid: 7, color: BAKE_COLORS.red, duration: 1.7 },
+    // Arrows and chevrons need 9×9 to read as arrows; simpler marks can be tighter.
+    "icon:arrow-right": { grid: 9, color: BAKE_COLORS.blue, duration: 1.8 },
+    "icon:arrow-left": { grid: 9, color: BAKE_COLORS.blue, duration: 1.8 },
+    "icon:arrow-up": { grid: 9, color: BAKE_COLORS.lime, duration: 1.8 },
+    "icon:arrow-down": { grid: 9, color: BAKE_COLORS.lime, duration: 1.8 },
+    "icon:chevron-right": { grid: 9, color: BAKE_COLORS.yellow, duration: 2 },
+    "icon:chevron-left": { grid: 9, color: BAKE_COLORS.yellow, duration: 2 },
+    "icon:chevron-up": { grid: 9, color: BAKE_COLORS.white, duration: 2 },
+    "icon:chevron-down": { grid: 9, color: BAKE_COLORS.white, duration: 2 },
+    "icon:check": { grid: 9, color: BAKE_COLORS.lime, duration: 2.2 },
+    "icon:close": { grid: 9, color: BAKE_COLORS.red, duration: 1.7 },
     "icon:plus": { grid: 5, color: BAKE_COLORS.white, duration: 2.4 },
     "icon:minus": { grid: 7, color: BAKE_COLORS.white, duration: 2.6 },
     "icon:play": { grid: 9, color: BAKE_COLORS.lime, duration: 1.6 },
@@ -98,7 +120,7 @@ const BAKES: Record<string, Bake> = {
     "icon:sun": { grid: 9, color: BAKE_COLORS.yellow, duration: 3 },
     "icon:download": { grid: 9, color: BAKE_COLORS.blue, duration: 1.7 },
     "icon:circle": { grid: 9, color: BAKE_COLORS.white, duration: 2.6 },
-    "icon:dot": { grid: 5, color: BAKE_COLORS.lime, duration: 1.8 },
+    "icon:dot": { grid: 3, color: BAKE_COLORS.lime, duration: 1.8 },
 
     "pattern:checker": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.4 },
     "pattern:stripes-h": { grid: 13, color: BAKE_COLORS.blue, duration: 2.2 },
@@ -106,55 +128,67 @@ const BAKES: Record<string, Bake> = {
     "pattern:stripes-d": { grid: 15, color: BAKE_COLORS.white, duration: 2.8 },
     "pattern:dots": { grid: 17, color: BAKE_COLORS.white, duration: 3.2 },
     "pattern:dots-hex": { grid: 15, color: BAKE_COLORS.lime, duration: 3 },
-    "pattern:bayer": { grid: 13, color: BAKE_COLORS.yellow, duration: 2.5 },
+    "pattern:bayer": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.5 },
     "pattern:noise": { grid: 21, color: BAKE_COLORS.white, duration: 4 },
     "pattern:gradient": { grid: 17, color: BAKE_COLORS.blue, duration: 3.6 },
     "pattern:vignette": { grid: 15, color: BAKE_COLORS.white, duration: 3.2 },
-    "pattern:plus-grid": { grid: 13, color: BAKE_COLORS.yellow, duration: 2.2 },
+    // Period-3 patterns: use a multiple of 3 so the tile fills instead of looking sparse.
+    "pattern:plus-grid": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
     "pattern:zigzag": { grid: 17, color: BAKE_COLORS.lime, duration: 2.4 },
     "pattern:waves": { grid: 21, color: BAKE_COLORS.blue, duration: 3.8 },
     "pattern:bricks": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.8 },
     "pattern:squares": { grid: 9, color: BAKE_COLORS.white, duration: 2.6 },
     "pattern:diamonds": { grid: 15, color: BAKE_COLORS.lime, duration: 2.4 },
     "pattern:rings": { grid: 9, color: BAKE_COLORS.blue, duration: 3 },
-    "pattern:crosshatch": { grid: 13, color: BAKE_COLORS.yellow, duration: 2.2 },
+    "pattern:crosshatch": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
 };
 
 function cloneConfig(c: Config): Config {
     return clampConfig({ ...c, colors: [...c.colors] });
 }
 
-function bake(id: string, base: Config): Config {
+function bake(id: string, base: Config): { config: Config; stillPhase?: number } {
     const b = BAKES[id];
-    if (!b) return base;
     // Colour-locked scenes keep their palette and 9×9 grid (clampConfig already forces this).
-    if (isColorLocked(base)) return base;
+    if (!b || isColorLocked(base)) {
+        const config = clampConfig({ ...base, size: galleryArtSize(base) });
+        return { config };
+    }
     const next: Config = { ...base };
-    if (b.grid) {
-        next.cols = b.grid;
-        next.rows = b.grid;
+    if (b.cols != null || b.rows != null || b.grid != null) {
+        next.cols = b.cols ?? b.grid ?? next.cols;
+        next.rows = b.rows ?? b.grid ?? next.rows;
     }
     if (b.color) next.colors = [b.color];
     if (b.duration != null) next.duration = b.duration;
-    return clampConfig(next);
+    if (b.showOff != null) next.showOff = b.showOff;
+    else if (id.startsWith("icon:")) next.showOff = false;
+    const clamped = clampConfig(next);
+    const config = clampConfig({ ...clamped, size: galleryArtSize(clamped) });
+    return { config, stillPhase: b.stillPhase };
+}
+
+function example(id: string, tab: GalleryTab, name: string, base: Config): GalleryExample {
+    const baked = bake(id, base);
+    return { id, tab, name, config: baked.config, stillPhase: baked.stillPhase };
 }
 
 export const GALLERY_EXAMPLES: GalleryExample[] = [
     ...MAIN_LOADER_PRESETS.map((p) => {
         const id = `loader:${p.id}`;
-        return { id, tab: "loader" as const, name: p.name, config: bake(id, applyLoaderPreset(p)) };
+        return example(id, "loader", p.name, applyLoaderPreset(p));
     }),
     ...artsOfKind("icon").map((a) => {
         const id = `icon:${a.id}`;
-        return { id, tab: "icon" as const, name: a.label, config: bake(id, clampConfig({ ...kindDefaults("icon"), art: a.id })) };
+        return example(id, "icon", a.label, clampConfig({ ...kindDefaults("icon"), art: a.id }));
     }),
     ...artsOfKind("pattern").map((a) => {
         const id = `pattern:${a.id}`;
-        return { id, tab: "pattern" as const, name: a.label, config: bake(id, clampConfig({ ...kindDefaults("pattern"), art: a.id })) };
+        return example(id, "pattern", a.label, clampConfig({ ...kindDefaults("pattern"), art: a.id }));
     }),
     ...MORE_LOADER_PRESETS.map((p) => {
         const id = `more:${p.id}`;
-        return { id, tab: "more" as const, name: p.name, config: bake(id, applyLoaderPreset(p)) };
+        return example(id, "more", p.name, applyLoaderPreset(p));
     }),
 ];
 
