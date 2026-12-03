@@ -49,6 +49,8 @@ export const BAKE_COLORS = {
 export const GALLERY_PITCH = 5;
 export const GALLERY_DOT = GALLERY_PITCH * (DOT_SIZE / (DOT_SIZE + GAP)); // 3.75
 export const GALLERY_GAP = GALLERY_PITCH - GALLERY_DOT; // 1.25
+/** Glow intensity baked into every Gallery example. 1 is 100% on the Builder slider (the slider still goes to 1.5 / 150%). */
+export const GALLERY_GLOW = 1;
 
 /** Natural CSS width of an artwork at the gallery pitch (glow reserve included). */
 export function galleryArtSize(c: Pick<Config, "cols" | "rows" | "dotSize" | "gap" | "padding" | "glow">): number {
@@ -150,12 +152,17 @@ function cloneConfig(c: Config): Config {
     return clampConfig({ ...c, colors: [...c.colors] });
 }
 
+
+function withGalleryGlow(c: Config): Config {
+    const next = { ...c, glowOn: true, glow: GALLERY_GLOW };
+    return clampConfig({ ...next, size: galleryArtSize(next) });
+}
+
 function bake(id: string, base: Config): { config: Config; stillPhase?: number } {
     const b = BAKES[id];
     // Colour-locked scenes keep their palette and 9×9 grid (clampConfig already forces this).
     if (!b || isColorLocked(base)) {
-        const config = clampConfig({ ...base, size: galleryArtSize(base) });
-        return { config };
+        return { config: withGalleryGlow(clampConfig({ ...base })) };
     }
     const next: Config = { ...base };
     if (b.cols != null || b.rows != null || b.grid != null) {
@@ -167,7 +174,7 @@ function bake(id: string, base: Config): { config: Config; stillPhase?: number }
     if (b.showOff != null) next.showOff = b.showOff;
     else if (id.startsWith("icon:")) next.showOff = false;
     const clamped = clampConfig(next);
-    const config = clampConfig({ ...clamped, size: galleryArtSize(clamped) });
+    const config = withGalleryGlow(clamped);
     return { config, stillPhase: b.stillPhase };
 }
 
@@ -177,6 +184,11 @@ function example(id: string, tab: GalleryTab, name: string, base: Config): Galle
 }
 
 export const GALLERY_EXAMPLES: GalleryExample[] = [
+    // More scenes lead the single Gallery feed; the rest keep their previous order.
+    ...MORE_LOADER_PRESETS.map((p) => {
+        const id = `more:${p.id}`;
+        return example(id, "more", p.name, applyLoaderPreset(p));
+    }),
     ...MAIN_LOADER_PRESETS.map((p) => {
         const id = `loader:${p.id}`;
         return example(id, "loader", p.name, applyLoaderPreset(p));
@@ -188,10 +200,6 @@ export const GALLERY_EXAMPLES: GalleryExample[] = [
     ...artsOfKind("pattern").map((a) => {
         const id = `pattern:${a.id}`;
         return example(id, "pattern", a.label, clampConfig({ ...kindDefaults("pattern"), art: a.id }));
-    }),
-    ...MORE_LOADER_PRESETS.map((p) => {
-        const id = `more:${p.id}`;
-        return example(id, "more", p.name, applyLoaderPreset(p));
     }),
 ];
 

@@ -9,6 +9,15 @@
 
 
 
+
+## v2.43 — one feed, 100% glow, shorter cards (Peter t327u, t328u, t329u, t330u)
+- Gallery is one continuous feed: the All / Loaders / Icons / Patterns / More tabs and the section headings are gone. Pac-Man, US Flag, Rocket and Flame lead, then loaders, icons and patterns in their previous order. The Builder's preset picker still has its category tabs.
+- Every baked example has Glow on at 100% (`glowOn: true`, `glow: 1` — 100% on the Builder slider, which still goes to 1.5 / 150%). Export, Save and Remix carry it. Live Gallery thumbs stay on the canvas `shadowBlur` path (these arts are well under the 512² `ctx.filter` cutoff) with no SVG filters in the DOM.
+- Card height only: the preview well is a fixed `h-44` (176 CSS px) on every card, enough for the tallest 21×21 (115px) with room around it. Art stays centred at the 5px pitch and is not stretched. Width and columns are unchanged: one full-width card per row on a phone, `sm:2` / `lg:3` / `xl:4` on desktop. Radii and padding stay as in v2.41 (`rounded-3xl` / concentric well).
+- Chrome gallery perf (1440×900 DPR 2, 3s, 9 live cards): TaskDuration 591ms unthrottled / 2348ms at 4× CPU, 60.2 fps, no long tasks. v2.41 was not profiled with this harness; the last comparable run is v2.40 at 603ms / 2380ms. Full glow did not regress it. Profile: review/v243/profile-v243-local.json.
+- Tests: tools/ui-test-v243.cjs (all passed). Shots: /workspace/pixel-lab/review/v243/desktop-gallery.png, mobile-gallery.png, contact-sheet.png.
+- Deployed dpl_BBZTkU91c1sLhJdxcawLA4gPF1Pq (production) -> https://pixel-lab-taupe.vercel.app  assets index-DWINkndO.js / index-DsAUDHpn.css / preview-worker-CCMrczDY.js
+
 ## v2.42 — 5px gallery pitch (Peter t326u)
 - Gallery pitch is now 5 CSS px per cell, centre to centre (was 4). The model fill ratio is unchanged (dot 6 / cell 8), so each visible dot is 3.75 CSS px across with a 1.25 CSS px gap. At DPR 2 the cell pitch is a whole 10 device px; the dots and gaps land on 7.5 / 2.5 device px, which keeps the exact ratio rather than snapping to a 4/1 CSS split. Baked `config.size` follows, so Export and Remix keep it. A 5×5 Orbit is 35px wide, a 3×3 Breathe or Dot is 25px, a 9×9 is 55px, a 15-wide strip is 85px, a 21×21 is 115px. Card size, height and radii are unchanged.
 - Tests: tools/ui-test-v242.cjs (all passed). Shots: /workspace/pixel-lab/review/v242/desktop-gallery.png, mobile-gallery.png, contact-sheet.png.

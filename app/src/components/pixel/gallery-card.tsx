@@ -67,9 +67,11 @@ export function GalleryCard({
             data-color={example.config.colors[0]}
             data-art-size={natural}
             data-show-off={example.config.showOff ? "1" : "0"}
+            data-glow={example.config.glow}
+            data-glow-on={example.config.glowOn ? "1" : "0"}
             className="flex flex-col gap-3 rounded-3xl bg-secondary p-3 sm:p-4"
         >
-            <div ref={well} className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-primary sm:rounded-lg" data-testid="gallery-preview">
+            <div ref={well} className="flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary sm:rounded-lg" data-testid="gallery-preview">
                 <PixelImg config={example.config} size={draw} animate={live} playSpecial stillPhase={example.stillPhase} dprCap={2} />
             </div>
             <div className="flex items-center justify-between gap-2">

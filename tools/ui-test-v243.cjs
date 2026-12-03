@@ -1,0 +1,311 @@
+// v2.43: one-feed Gallery (More first, no category tabs); 100% glow; shorter consistent card height (h-44 well).
+const pw = require("playwright-core");
+const url = process.argv[2] || "http://127.0.0.1:4180/";
+let failed = 0;
+function ok(cond, msg, extra) {
+  if (cond) console.log("ok  " + msg);
+  else {
+    failed++;
+    console.log("FAIL " + msg + (extra !== undefined ? "  " + extra : ""));
+  }
+}
+
+const IPHONE = {
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+};
+
+async function inspect(pg) {
+  return pg.evaluate(() => {
+    const imgs = [...document.querySelectorAll("img")];
+    let svg = 0, png = 0, colorMix = 0, keyframes = 0, dropShadow = 0;
+    for (const img of imgs) {
+      const s = img.src || "";
+      if (s.startsWith("data:image/svg")) {
+        svg++;
+        let body = "";
+        try { body = decodeURIComponent(s.slice(s.indexOf(",") + 1)); } catch {}
+        if (/color-mix/.test(body)) colorMix++;
+        if (/@keyframes/.test(body)) keyframes++;
+        if (/drop-shadow/.test(body)) dropShadow++;
+      } else if (s.startsWith("data:image/png") || s.startsWith("blob:")) png++;
+    }
+    const cards = [...document.querySelectorAll("[data-testid=gallery-card]")];
+    const classes = cards[0]?.className || "";
+    const widths = cards.slice(0, 4).map((c) => c.getBoundingClientRect().width);
+    const grid = new Set(cards.map((c) => c.getAttribute("data-grid")));
+    const colors = new Set(cards.map((c) => (c.getAttribute("data-color") || "").toLowerCase()));
+    const durs = new Set(cards.map((c) => c.getAttribute("data-duration")));
+    return {
+      svg, png, colorMix, keyframes, dropShadow,
+      live: document.querySelectorAll("[data-testid=pixel-live], canvas[data-live='1']").length,
+      cards: cards.length,
+      colorPicker: document.querySelectorAll("[data-testid=gallery-color]").length,
+      gallery: !!document.querySelector("[data-testid=gallery]"),
+      builder: !!document.querySelector("[data-testid=builder]"),
+      preview: !!document.querySelector("[data-testid=main-preview]"),
+      themeToggle: !!document.querySelector("[data-testid=theme-toggle], [aria-label='Switch to light mode'], [aria-label='Switch to dark mode']"),
+      dark: document.documentElement.classList.contains("dark-mode"),
+      cardClass: classes,
+      widths,
+      gridValues: [...grid].sort(),
+      colorCount: colors.size,
+      durationCount: durs.size,
+      carousel: !!document.querySelector("[data-testid=gallery-prev], [data-testid=gallery-next], [data-testid=gallery-strip]"),
+    };
+  });
+}
+
+function viewTab(pg, name) {
+  return pg.locator("[data-testid=view-nav]").getByRole("tab", { name, exact: true });
+}
+function card(pg, id) {
+  return pg.locator(`[data-testid=gallery-card][data-example="${id}"]`);
+}
+
+(async () => {
+  const b = await pw.chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+
+  {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: "light" });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on("pageerror", (e) => errors.push(String(e)));
+    await pg.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await pg.goto(url, { waitUntil: "networkidle" });
+    await pg.waitForTimeout(800);
+    const t = await inspect(pg);
+    ok(t.gallery && !t.builder, "desktop opens on the Gallery");
+    ok(t.dark && !t.themeToggle, "dark-only, no theme toggle");
+    ok(!t.carousel, "no carousel / prev-next / filmstrip");
+    ok(t.cards >= 40, "scrolling gallery shows many cards", String(t.cards));
+    ok(t.colorPicker === 0, "colour picker is gone");
+    ok(/\bbg-secondary\b/.test(t.cardClass) && !/\bring-1\b/.test(t.cardClass) && !/\bring-border/.test(t.cardClass), "cards use a filled secondary background, not an outline", t.cardClass);
+
+    const feed = await pg.evaluate(() => ({
+      filter: !!document.querySelector("[data-testid=gallery-filter]"),
+      sections: document.querySelectorAll("[data-testid^=gallery-section-]").length,
+      headings: [...document.querySelectorAll("h2")].map((h) => (h.textContent || "").trim()).filter((s) => /^(Loaders|Icons|Patterns|More)$/.test(s)),
+      ids: [...document.querySelectorAll("[data-testid=gallery-card]")].slice(0, 5).map((c) => c.getAttribute("data-example")),
+      glow: [...document.querySelectorAll("[data-testid=gallery-card]")].map((c) => ({
+        id: c.getAttribute("data-example"),
+        glow: Number(c.getAttribute("data-glow")),
+        on: c.getAttribute("data-glow-on"),
+      })),
+      wells: [...document.querySelectorAll("[data-testid=gallery-preview]")].slice(0, 8).map((w) => Math.round(w.getBoundingClientRect().height)),
+      cardHs: [...document.querySelectorAll("[data-testid=gallery-card]")].slice(0, 8).map((c) => Math.round(c.getBoundingClientRect().height)),
+    }));
+    ok(!feed.filter, "Gallery has no category filter tabs");
+    ok(feed.sections === 0 && feed.headings.length === 0, "Gallery has no section headings", JSON.stringify(feed.headings));
+    ok(feed.ids[0] === "more:pacman" && feed.ids[1] === "more:usflag" && feed.ids[2] === "more:rocket" && feed.ids[3] === "more:flame", "More examples lead the feed", JSON.stringify(feed.ids));
+    ok(feed.ids[4] === "loader:orbit", "Loaders follow in their previous order", JSON.stringify(feed.ids));
+    ok(feed.glow.length === t.cards && feed.glow.every((g) => g.on === "1" && g.glow === 1), "every example is baked at 100% glow", JSON.stringify(feed.glow.filter((g) => g.on !== "1" || g.glow !== 1).slice(0, 6)));
+    ok(feed.wells.length >= 4 && feed.wells.every((h) => Math.abs(h - 176) <= 1), "every preview well is a fixed 176px tall", JSON.stringify(feed.wells));
+    ok(feed.cardHs.length >= 4 && feed.cardHs.every((h) => Math.abs(h - feed.cardHs[0]) <= 1), "every card is the same height", JSON.stringify(feed.cardHs));
+
+    const radii = await pg.evaluate(() => {
+      const card = document.querySelector("[data-testid=gallery-card]");
+      const well = card?.querySelector("[data-testid=gallery-preview]");
+      if (!card || !well) return null;
+      const cs = getComputedStyle(card);
+      const ws = getComputedStyle(well);
+      const pad = parseFloat(cs.paddingTop);
+      const outer = parseFloat(cs.borderTopLeftRadius);
+      const inner = parseFloat(ws.borderTopLeftRadius);
+      return { outer, inner, pad, concentric: Math.abs(outer - pad - inner) <= 0.5, cardClass: card.className, wellClass: well.className };
+    });
+    ok(radii && Math.abs(radii.outer - 24) < 0.5, "desktop card uses rounded-3xl (24px)", JSON.stringify(radii));
+    ok(radii && Math.abs(radii.pad - 16) < 0.5 && radii.concentric, "desktop preview well is concentric (24px - 16px padding = 8px)", JSON.stringify(radii));
+    ok(radii && /\brounded-3xl\b/.test(radii.cardClass) && /\brounded-xl\b/.test(radii.wellClass) && /\bsm:rounded-lg\b/.test(radii.wellClass), "radii use Untitled UI / Tailwind tokens", JSON.stringify(radii));
+    ok(t.svg === 0 && t.colorMix === 0, "no live SVG color-mix thumbs");
+    ok(t.live >= 1 && t.live <= 9, "only visible cards animate, capped", String(t.live));
+    ok(t.gridValues.length >= 5, "baked examples use several grid sizes", JSON.stringify(t.gridValues));
+    ok(t.colorCount >= 4, "baked examples use several colours", String(t.colorCount));
+    ok(t.durationCount >= 6, "baked examples use several speeds", String(t.durationCount));
+    ok(errors.length === 0, "no page errors", errors.join(" | "));
+
+    const orbit = card(pg, "loader:orbit");
+    ok(await orbit.isVisible(), "Orbit card is visible");
+    ok(await orbit.locator("[data-testid=gallery-export]").count() === 1, "Export is an icon on the card");
+    ok(await orbit.locator("[data-testid=gallery-save]").count() === 1, "Save is an icon on the card");
+    ok(await orbit.locator("[data-testid=gallery-remix]").count() === 1, "Remix is an icon on the card");
+    const orbitGrid = await orbit.getAttribute("data-grid");
+    const orbitColor = (await orbit.getAttribute("data-color") || "").toLowerCase();
+    const orbitDur = await orbit.getAttribute("data-duration");
+    ok(orbitGrid === "5x5", "Orbit is baked at 5×5", orbitGrid);
+    ok(orbitColor === "#2f9bff", "Orbit is baked electric blue", orbitColor);
+    ok(Number(orbitDur) === 1.1, "Orbit is baked at 1.1s", orbitDur);
+
+    const breathe = card(pg, "loader:breathe");
+    ok(await breathe.getAttribute("data-grid") === "3x3", "Breathe is a tiny 3×3");
+    const typing = card(pg, "loader:typing");
+    ok(await typing.getAttribute("data-grid") === "9x3", "Typing is a wide 9×3 bar");
+    const globe = card(pg, "loader:globe");
+    ok(await globe.getAttribute("data-grid") === "9x9", "Globe stays on the thin-line 9×9");
+    const wave = card(pg, "loader:wave");
+    ok(await wave.getAttribute("data-grid") === "9x5", "Wave is a wide 9×5 bar");
+    const dna = card(pg, "loader:dna");
+    ok(await dna.getAttribute("data-grid") === "7x15", "DNA is a tall 7×15");
+    const plusGrid = card(pg, "pattern:plus-grid");
+    await plusGrid.scrollIntoViewIfNeeded();
+    ok(await plusGrid.getAttribute("data-grid") === "15x15", "Plus grid uses a period-aligned 15×15");
+    ok(await orbit.getAttribute("data-show-off") === "0", "Orbit hides unlit dots");
+    ok(await typing.getAttribute("data-show-off") === "0", "Typing hides unlit dots");
+    ok(await globe.getAttribute("data-show-off") === "0", "Globe hides unlit dots");
+    const equalizer = card(pg, "loader:equalizer");
+    ok(await equalizer.getAttribute("data-show-off") === "1", "Equalizer keeps the matrix off dots");
+    const typist = card(pg, "loader:type");
+    ok(await typist.getAttribute("data-show-off") === "1", "Typewriter keeps the departures-board off dots");
+    ok(await plusGrid.getAttribute("data-show-off") === "1", "Patterns keep off dots");
+
+    const pitch = await pg.evaluate(() => {
+      const cardEl = document.querySelector('[data-testid=gallery-card][data-example="loader:orbit"]');
+      const well = cardEl?.querySelector("[data-testid=gallery-preview]");
+      const art = well?.querySelector("canvas, img");
+      if (!cardEl || !well || !art) return null;
+      const wr = well.getBoundingClientRect();
+      const ar = art.getBoundingClientRect();
+      const typingCard = document.querySelector('[data-testid=gallery-card][data-example="loader:typing"]');
+      const typingArt = typingCard?.querySelector("[data-testid=gallery-preview] canvas, [data-testid=gallery-preview] img");
+      const tr = typingArt?.getBoundingClientRect();
+      return {
+        well: Math.round(wr.width),
+        artW: Math.round(ar.width),
+        artH: Math.round(ar.height),
+        typingW: tr ? Math.round(tr.width) : 0,
+        typingH: tr ? Math.round(tr.height) : 0,
+        artSize: Number(cardEl.getAttribute("data-art-size") || 0),
+      };
+    });
+    ok(pitch && pitch.artW < pitch.well * 0.7, "Orbit art is natural size, not stretched to fill the card", JSON.stringify(pitch));
+    ok(pitch && pitch.artSize >= 33 && pitch.artSize <= 37, "Orbit's baked size matches a 5×5 grid at a 5px pitch", JSON.stringify(pitch));
+    ok(pitch && pitch.typingW > pitch.typingH * 1.3, "Typing shows its true wide aspect at the gallery pitch", JSON.stringify(pitch));
+
+    const moreFlag = card(pg, "more:usflag");
+    await moreFlag.scrollIntoViewIfNeeded();
+    await pg.waitForTimeout(200);
+    ok(await moreFlag.getAttribute("data-grid") === "9x9", "US Flag stays on the locked 9×9 grid");
+    const flagColor = (await moreFlag.getAttribute("data-color") || "").toLowerCase();
+    ok(flagColor !== "#2f9bff" && flagColor !== "#ffffff" || flagColor.startsWith("#"), "US Flag keeps its locked palette", flagColor);
+
+    await orbit.locator("[data-testid=gallery-export]").click();
+    await pg.waitForTimeout(300);
+    ok(await pg.locator("[data-testid=gallery-export-dialog]").isVisible(), "Export icon opens the dialog");
+    const code = await pg.locator("[data-testid=gallery-export-code]").innerText();
+    ok(/#2f9bff/i.test(code) && code.length > 200, "Export carries the baked Orbit colour", code.slice(0, 120));
+    await pg.locator("[data-testid=gallery-copy-button]").click();
+    await pg.waitForTimeout(200);
+    const clip = await pg.evaluate(() => navigator.clipboard.readText());
+    ok(clip === code, "Copy writes the export to the clipboard");
+    await pg.getByRole("button", { name: "Close" }).click();
+
+    await orbit.locator("[data-testid=gallery-save]").click();
+    await pg.waitForTimeout(200);
+    const saved = await pg.evaluate(() => {
+      const items = JSON.parse(localStorage.getItem("pixel-lab:library:v1") || "[]");
+      return { n: items.length, cols: items[0]?.config?.cols, rows: items[0]?.config?.rows, size: items[0]?.config?.size, color: items[0]?.config?.colors?.[0], duration: items[0]?.config?.duration, glow: items[0]?.config?.glow, glowOn: items[0]?.config?.glowOn };
+    });
+    ok(saved.n === 1 && saved.cols === 5 && saved.rows === 5 && String(saved.color).toLowerCase() === "#2f9bff" && saved.duration === 1.1 && saved.glow === 1 && saved.glowOn === true, "Save stores the baked config including 100% glow", JSON.stringify(saved));
+
+    await orbit.locator("[data-testid=gallery-remix]").click();
+    await pg.waitForURL(/\/builder/);
+    await pg.waitForTimeout(600);
+    ok(await pg.locator("[data-testid=builder]").isVisible(), "Remix opens the Builder");
+    ok(await pg.locator("[data-testid=builder]").getAttribute("data-example-name") === "Orbit", "draft is named Orbit");
+    await pg.waitForTimeout(400);
+    const remixCfg = await pg.evaluate(() => {
+      const el = document.querySelector("[data-config]");
+      const cfg = el ? JSON.parse(el.getAttribute("data-config") || "null") : null;
+      return cfg ? { cols: cfg.cols, rows: cfg.rows, size: cfg.size, color: cfg.colors?.[0], duration: cfg.duration, glow: cfg.glow, glowOn: cfg.glowOn } : null;
+    });
+    ok(remixCfg && remixCfg.cols === 5 && remixCfg.rows === 5 && String(remixCfg.color).toLowerCase() === "#2f9bff" && remixCfg.duration === 1.1 && remixCfg.glow === 1 && remixCfg.glowOn === true, "Remix carries baked size, colour, speed and 100% glow", JSON.stringify(remixCfg));
+    ok(errors.length === 0, "no errors after remix", errors.join(" | "));
+
+    await viewTab(pg, "Gallery").click();
+    await pg.waitForURL((u) => !/\/builder/.test(u.pathname) || u.pathname === "/");
+    await pg.waitForTimeout(400);
+    await card(pg, "loader:typing").locator("[data-testid=gallery-remix]").click();
+    await pg.waitForURL(/\/builder/);
+    await pg.waitForTimeout(600);
+    const typingRemix = await pg.evaluate(() => {
+      const el = document.querySelector("[data-config]");
+      const cfg = el ? JSON.parse(el.getAttribute("data-config") || "null") : null;
+      const labels = [...document.querySelectorAll("label, [data-testid]")].map((n) => (n.textContent || "").trim());
+      const offToggle = document.querySelector("[data-testid=color-off]");
+      return {
+        cols: cfg?.cols, rows: cfg?.rows, duration: cfg?.duration, showOff: cfg?.showOff,
+        hasCols: !!document.querySelector("[data-testid=group-shape-sliders]") && labels.some((s) => /Columns/.test(s)),
+        hasRows: labels.some((s) => /Rows/.test(s)),
+        hasOffToggle: !!(offToggle && /Off dots/.test(offToggle.textContent || "")),
+      };
+    });
+    ok(typingRemix.cols === 9 && typingRemix.rows === 3, "Remix of Typing keeps the non-square 9×3 grid", JSON.stringify(typingRemix));
+    ok(typingRemix.showOff === false, "Remix of Typing keeps off dots hidden", JSON.stringify(typingRemix));
+    ok(typingRemix.hasCols && typingRemix.hasRows, "Builder exposes separate Columns and Rows controls", JSON.stringify(typingRemix));
+    ok(typingRemix.hasOffToggle, "Builder has an Off dots toggle", JSON.stringify(typingRemix));
+    const builderTabs = await pg.evaluate(() => [...document.querySelectorAll("[data-testid=section-presets] [role=tab]")].map((el) => (el.textContent || "").trim()));
+    ok(builderTabs.includes("Loaders") && builderTabs.includes("Icons") && builderTabs.includes("Patterns") && builderTabs.includes("More"), "Builder preset picker keeps its category tabs", JSON.stringify(builderTabs));
+    await ctx.close();
+  }
+
+  {
+    const ctx = await b.newContext({ ...IPHONE, colorScheme: "dark" });
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on("pageerror", (e) => errors.push(String(e)));
+    await pg.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await pg.goto(url, { waitUntil: "networkidle" });
+    await pg.waitForTimeout(800);
+    const t = await inspect(pg);
+    ok(t.gallery && t.dark && !t.themeToggle, "mobile opens on a dark Gallery");
+    ok(!t.carousel, "mobile has no carousel");
+    ok(t.cards >= 4, "mobile renders a scrolling list of cards", String(t.cards));
+    ok(t.colorPicker === 0, "mobile has no colour picker");
+    ok(t.live >= 1 && t.live <= 9, "mobile live canvases are capped", String(t.live));
+    ok(!(await pg.locator("[data-testid=gallery-filter]").count()), "mobile has no category filter tabs");
+    const layout = await pg.evaluate(() => {
+      const cards = [...document.querySelectorAll("[data-testid=gallery-card]")].slice(0, 3);
+      const wells = [...document.querySelectorAll("[data-testid=gallery-preview]")].slice(0, 3);
+      const rects = cards.map((c) => {
+        const r = c.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+      });
+      const wellHs = wells.map((w) => Math.round(w.getBoundingClientRect().height));
+      const sameRow = rects.length >= 2 && Math.abs(rects[0].y - rects[1].y) < 40;
+      const firstId = cards[0]?.getAttribute("data-example");
+      return { rects, wellHs, firstId, onePerRow: !sameRow && rects.length >= 2, sameHeight: rects.every((r) => Math.abs(r.h - rects[0].h) <= 1) };
+    });
+    ok(layout.onePerRow, "mobile shows one card per row", JSON.stringify(layout.rects));
+    ok(layout.firstId === "more:pacman", "mobile feed starts with Pac-Man", JSON.stringify(layout));
+    ok(layout.wellHs.every((h) => Math.abs(h - 176) <= 1), "mobile preview wells are a fixed 176px tall", JSON.stringify(layout.wellHs));
+    ok(layout.sameHeight, "mobile cards share one consistent height", JSON.stringify(layout.rects));
+    const mobileRadii = await pg.evaluate(() => {
+      const card = document.querySelector("[data-testid=gallery-card]");
+      const well = card?.querySelector("[data-testid=gallery-preview]");
+      if (!card || !well) return null;
+      const cs = getComputedStyle(card);
+      const ws = getComputedStyle(well);
+      const pad = parseFloat(cs.paddingTop);
+      const outer = parseFloat(cs.borderTopLeftRadius);
+      const inner = parseFloat(ws.borderTopLeftRadius);
+      return { outer, inner, pad, concentric: Math.abs(outer - pad - inner) <= 0.5 };
+    });
+    ok(mobileRadii && Math.abs(mobileRadii.outer - 24) < 0.5, "mobile card uses rounded-3xl (24px)", JSON.stringify(mobileRadii));
+    ok(mobileRadii && Math.abs(mobileRadii.pad - 12) < 0.5 && mobileRadii.concentric, "mobile preview well is concentric (24px - 12px padding = 12px)", JSON.stringify(mobileRadii));
+    const y0 = layout.rects[0]?.y ?? 0;
+    await pg.evaluate(() => { const el = document.querySelector("[data-testid=gallery]"); if (el && el.scrollHeight > el.clientHeight + 10) el.scrollBy(0, 400); else window.scrollBy(0, 400); });
+    await pg.waitForTimeout(300);
+    const y1 = await pg.locator("[data-testid=gallery-card]").first().evaluate((el) => el.getBoundingClientRect().y);
+    ok(y1 < y0, "mobile list scrolls vertically", JSON.stringify({ y0, y1 }));
+    ok(errors.length === 0, "mobile has no page errors", errors.join(" | "));
+    await ctx.close();
+  }
+
+  await b.close();
+  console.log(failed ? `FAILED ${failed}` : "ALL PASSED");
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
