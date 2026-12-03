@@ -1,23 +1,45 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { ControlsPanel } from "@/components/pixel/controls-panel";
 import { ConfirmDialog, PromptDialog } from "@/components/pixel/dialogs";
 import { ExportPanel } from "@/components/pixel/export-panel";
 import { LibraryPanel } from "@/components/pixel/library-panel";
-import { PixelImg } from "@/components/pixel/pixel-img";
 import { Stage } from "@/components/pixel/stage";
 import { type LibraryItem, addItem, deleteItem, duplicateItem, loadDraft, loadLibrary, saveDraft, saveLibrary, updateItem } from "@/lib/pixel/library";
 import { ART_BY_ID } from "@/lib/pixel/arts";
 import { LOADER_PRESETS, USER_PARAM_KEYS, applyLoaderPreset, clampConfig, kindDefaults } from "@/lib/pixel/presets";
 import type { Config } from "@/lib/pixel/types";
 
+export interface RemixPayload {
+    name: string;
+    config: Config;
+    sourceId?: string;
+}
+
+
 type Dialog = { type: "save" } | { type: "rename"; item: LibraryItem } | { type: "delete"; item: LibraryItem } | { type: "clear" } | null;
 
-export function HomeScreen() {
-    const draft = useMemo(() => loadDraft(), []);
+export function BuilderScreen() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const remix = (location.state as { remix?: RemixPayload } | null)?.remix;
+    const draft = useMemo(() => {
+        if (remix) return { config: clampConfig(remix.config), name: remix.name, activeId: null as string | null };
+        return loadDraft();
+        // first mount only — remix is read from the entry navigation
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    useEffect(() => {
+        if (remix) navigate("/builder", { replace: true, state: null });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const [config, setConfig] = useState<Config>(() => draft?.config ?? applyLoaderPreset(LOADER_PRESETS[0]));
     const [name, setName] = useState(draft?.name ?? LOADER_PRESETS[0].name);
     const [activeId, setActiveId] = useState<string | null>(draft?.activeId ?? null);
-    const [presetId, setPresetId] = useState<string | null>(draft ? null : LOADER_PRESETS[0].id);
+    const [presetId, setPresetId] = useState<string | null>(() => {
+        if (remix?.sourceId) return remix.sourceId.split(":")[1] ?? null;
+        return draft ? null : LOADER_PRESETS[0].id;
+    });
     const [items, setItems] = useState<LibraryItem[]>(() => loadLibrary());
     const [restartKey, setRestartKey] = useState(0);
     const [dirty, setDirty] = useState<Set<string>>(() => new Set());
@@ -84,31 +106,9 @@ export function HomeScreen() {
     const onClear = useCallback(() => setDialog({ type: "clear" }), []);
 
     const active = items.find((i) => i.id === activeId) ?? null;
-    const logoConfig: Config = useMemo(() => ({
-        ...applyLoaderPreset(LOADER_PRESETS[0]),
-        padding: 0.5,
-        bg: false,
-        showOff: false,
-        glowOn: false,
-        colors: ["#ffffff"],
-        colorOff: "#4a4a4a",
-    }), []);
-
     return (
-        <div className="flex min-h-dvh flex-col bg-primary lg:h-dvh">
-            <header className="flex h-14 shrink-0 items-center border-b border-secondary px-5">
-                <div className="flex items-center gap-3">
-                    <span data-testid="app-logo" data-bg="off" data-off="hidden" data-art="ring" className="inline-flex">
-                        <PixelImg config={logoConfig} size={28} />
-                    </span>
-                    <div className="flex items-baseline gap-2">
-                        <h1 className="text-md font-semibold text-primary" data-testid="app-title">Pixel Lab</h1>
-                        <span className="hidden text-sm text-tertiary sm:inline">Animated dot-matrix icons, loaders and patterns</span>
-                    </div>
-                </div>
-            </header>
-
-            <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_350px] lg:grid-rows-[minmax(0,1fr)_auto]">
+        <>
+            <div className="grid min-h-0 flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_350px] lg:grid-rows-[minmax(0,1fr)_auto]" data-testid="builder" data-example-name={name}>
                 <main className="min-w-0 lg:col-start-1 lg:row-start-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:overflow-hidden">
                     <Stage config={config} restartKey={restartKey} onReset={onReset} onSize={onSize} onSave={onSave} tilePreview={tilePreview && config.kind === "pattern" && (pickerTab ?? config.kind) === "pattern"} />
                 </main>
@@ -195,6 +195,6 @@ export function HomeScreen() {
                 onConfirm={() => { persist([]); setActiveId(null); setDialog(null); }}
                 onClose={() => setDialog(null)}
             />
-        </div>
+        </>
     );
 }

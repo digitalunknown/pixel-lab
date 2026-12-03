@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { buildScene, drawScene } from "@/lib/pixel/canvas-scene";
 import { PreviewEngine } from "@/lib/pixel/canvas-engine";
+import { acquireLiveSlot, sharedCancel, sharedSchedule } from "@/lib/pixel/live-loop";
 import { buildModel } from "@/lib/pixel/model";
 import { isFlame, isRocket, isUsFlag } from "@/lib/pixel/special";
 import type { Config } from "@/lib/pixel/types";
@@ -17,6 +18,13 @@ interface Props {
      * (and only ONE such image animates at a time). Default true.
      */
     animate?: boolean | "hover";
+    /**
+    * Colour-locked More arts (Flag, Rocket, Flame) stay still in picker thumbs.
+    * Gallery cards pass true so those examples can play.
+    */
+    playSpecial?: boolean;
+    /** Cap devicePixelRatio for this canvas (gallery cards use 1.5 to keep Chrome cheap). */
+    dprCap?: number;
 }
 
 // Only one hover-animated image runs at a time.
@@ -90,7 +98,7 @@ function rasterStill(config: Config, cssW: number, dpr: number): Built {
 }
 
 /** A tiny main-thread canvas preview. Used only for the few thumbs that are actually playing (selected motion, hover, logo). */
-function LivePixelCanvas({ config, width, height, className, restartKey }: { config: Config; width: number; height: number; className?: string; restartKey?: number }) {
+function LivePixelCanvas({ config, width, height, className, restartKey, dprCap }: { config: Config; width: number; height: number; className?: string; restartKey?: number; dprCap?: number }) {
     const ref = useRef<HTMLCanvasElement>(null);
     const key = configKey(config);
     useEffect(() => {
@@ -99,10 +107,10 @@ function LivePixelCanvas({ config, width, height, className, restartKey }: { con
         const eng = new PreviewEngine(
             canvas,
             () => performance.now(),
-            (cb) => requestAnimationFrame(cb),
-            (id) => cancelAnimationFrame(id),
+            sharedSchedule,
+            sharedCancel,
         );
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(window.devicePixelRatio || 1, dprCap ?? 2);
         const pxW = Math.max(1, Math.round(width * dpr));
         const r = eng.set(config, pxW);
         canvas.style.width = `${width}px`;
@@ -121,17 +129,19 @@ function LivePixelCanvas({ config, width, height, className, restartKey }: { con
         };
         // config is captured via `key`
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [key, width, height, restartKey]);
+    }, [key, width, height, restartKey, dprCap]);
     return <canvas ref={ref} role="img" aria-hidden className={className} data-testid="pixel-live" style={{ width, height, maxWidth: "none", display: "block" }} />;
 }
 
 /** Renders a still or live thumb that matches the main preview, without putting live SVG filters in the DOM. */
-export const PixelImg = memo(function PixelImg({ config, size, className, restartKey, animate = true }: Props) {
+export const PixelImg = memo(function PixelImg({ config, size, className, restartKey, animate = true, playSpecial = false, dprCap }: Props) {
     const { hot, handlers } = useHot();
     const hover = animate === "hover";
-    // Flag, Rocket and Flame thumbs stay still: an animated SVG would inject occupancy keyframes into each 44px tile.
-    const run = isUsFlag(config) || isRocket(config) || isFlame(config) ? false : hover ? hot : animate;
-    const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+    // Flag, Rocket and Flame stay still in picker thumbs; Gallery cards opt in with playSpecial.
+    const frozen = !playSpecial && (isUsFlag(config) || isRocket(config) || isFlame(config));
+    const run = frozen ? false : hover ? hot : animate;
+    const rawDpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+    const dpr = Math.min(rawDpr, dprCap ?? 2);
     const model = useMemo(() => buildModel(config), [config]);
     const halfCells = model.cellsX * 2;
     const half = Math.round((size * dpr) / halfCells);
@@ -143,7 +153,7 @@ export const PixelImg = memo(function PixelImg({ config, size, className, restar
     const hoverProps = hover ? { tabIndex: 0, ...handlers } : {};
 
     if (run) {
-        return <LivePixelCanvas key={restartKey} config={config} width={width} height={height} className={className} restartKey={restartKey} />;
+        return <LivePixelCanvas key={restartKey} config={config} width={width} height={height} className={className} restartKey={restartKey} dprCap={dprCap} />;
     }
 
     const { src } = rasterStill(config, width, dpr);
@@ -151,8 +161,10 @@ export const PixelImg = memo(function PixelImg({ config, size, className, restar
 });
 
 /** True when `ref` is at least half on screen. Used so motion tiles can play on mobile, where there is no hover. */
-export function useInView(ref: RefObject<Element | null>, enabled: boolean) {
+export function useInView(ref: RefObject<Element | null>, enabled: boolean, opts?: { threshold?: number; rootMargin?: string }) {
     const [v, setV] = useState(false);
+    const threshold = opts?.threshold ?? 0.5;
+    const rootMargin = opts?.rootMargin ?? "0px";
     useEffect(() => {
         if (!enabled) {
             setV(false);
@@ -160,11 +172,33 @@ export function useInView(ref: RefObject<Element | null>, enabled: boolean) {
         }
         const el = ref.current;
         if (!el) return;
-        const io = new IntersectionObserver(([e]) => setV(!!e?.isIntersecting), { threshold: 0.5 });
+        const io = new IntersectionObserver(([e]) => setV(!!e?.isIntersecting), { threshold, rootMargin });
         io.observe(el);
         return () => io.disconnect();
-    }, [enabled, ref]);
+    }, [enabled, ref, threshold, rootMargin]);
     return enabled && v;
+}
+
+/** Grant one of a limited number of live-canvas slots. Off-screen or overflow cards should pass want=false. */
+export function useLiveSlot(want: boolean) {
+    const [has, setHas] = useState(false);
+    const handle = useRef<ReturnType<typeof acquireLiveSlot> | null>(null);
+    useEffect(() => {
+        const h = acquireLiveSlot(want, setHas);
+        handle.current = h;
+        setHas(h.has());
+        return () => {
+            h.release();
+            handle.current = null;
+            setHas(false);
+        };
+        // acquire once; want is updated below
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    useEffect(() => {
+        handle.current?.setWant(want);
+    }, [want]);
+    return want && has;
 }
 
 export function useCoarsePointer() {
