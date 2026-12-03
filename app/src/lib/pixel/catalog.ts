@@ -157,10 +157,10 @@ const BAKES: Record<string, Bake> = {
     "pattern:crosshatch": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
     "more:marquee": { cols: 43, rows: 9, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
     "more:clock": { cols: 29, rows: 7, color: BAKE_COLORS.lime, duration: 2, showOff: true },
-    "more:weather": { cols: 15, rows: 15, color: BAKE_COLORS.yellow, duration: 9, showOff: false },
+    "more:weather": { grid: 9, color: BAKE_COLORS.yellow, duration: 9, stillPhase: 0.08, showOff: false },
     "more:plasma": { grid: 9, duration: 2.4, stillPhase: 0.2, showOff: false, floor: 0, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid" },
     "more:lava": { grid: 9, color: "#ff4a12", duration: 5, stillPhase: 0.3, showOff: false, floor: 0 },
-    "more:globe": { grid: 17, duration: 8, showOff: false },
+    "more:globe": { grid: 9, duration: 8, stillPhase: 0.2, showOff: false },
     "loader:think": { cols: 7, rows: 5, color: "#e8e8ee", duration: 1.5, showOff: false, glow: 0.4 },
     "loader:upload": { grid: 9, color: BAKE_COLORS.lime, duration: 2.2, showOff: false },
 };

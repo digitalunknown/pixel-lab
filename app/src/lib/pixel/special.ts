@@ -1,5 +1,7 @@
 import type { Config, Dot, Easing, Stop } from "./types";
 import { hash } from "./rand";
+import { darkenHex, haloDots } from "./halo";
+import { fireworksStops, RHYTHM_BY_ID, sampleStops, type FireworkRole } from "./rhythms";
 
 export const PACMAN_YELLOW = "#ffd800";
 export const PACMAN_PELLET = "#ffffff";
@@ -37,6 +39,10 @@ export const EARTH_OCEAN_DEEP = "#0c3a70";
 export const EARTH_LAND = "#3c8f3a";
 export const EARTH_LAND_DRY = "#9a7a32";
 export const EARTH_ICE = "#e8f2ff";
+export const EARTH_OCEAN_NIGHT = "#071428";
+export const EARTH_LAND_NIGHT = "#16321a";
+export const EARTH_ICE_NIGHT = "#6a7888";
+export const EARTH_DUSK = "#2a3a58";
 export const EARTH_COLOR_STATE = {
     colors: [EARTH_OCEAN, EARTH_LAND, EARTH_ICE],
     colorOff: "#050810",
@@ -369,6 +375,7 @@ export const FLAME_RED = "#ff2a00";
 export const FLAME_ORANGE = "#ff9a00";
 export const FLAME_CORE = "#fff1a0";
 export const FLAME_OFF = "#2a0c08";
+export const FLAME_GLOW = "#5a0c00";
 export const FLAME_COLOR_STATE = {
     colors: [FLAME_RED, FLAME_ORANGE, FLAME_CORE],
     colorOff: FLAME_OFF,
@@ -485,6 +492,21 @@ export function flameFill(gx: number, gy: number, cols: number, rows: number, co
  * single tip cell that flickers to change height, and embers that rise off
  * the shoulders. The body never breaks into arms or a detached tip.
  */
+
+const occStops = (stops: Stop[], tNorm: number): number => {
+    if (!stops.length) return 0;
+    const t = ((tNorm % 1) + 1) % 1;
+    if (t <= stops[0].t) return stops[0].o;
+    for (let i = 1; i < stops.length; i++) {
+        if (t <= stops[i].t) {
+            const a = stops[i - 1], b = stops[i];
+            const f = (t - a.t) / Math.max(1e-9, b.t - a.t);
+            return a.o + (b.o - a.o) * f;
+        }
+    }
+    return stops[stops.length - 1].o;
+};
+
 export function flameDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const colors = cfg.colors?.length ? cfg.colors : FLAME_COLOR_STATE.colors;
@@ -522,7 +544,37 @@ export function flameDots(cfg: Config, easing: Easing): SpecialDot[] {
             });
         }
     }
-    return out;
+    // Orange-red falloff around the teardrop, tip and embers. Tight body stays on top.
+    const phaseOf = (gx: number, gy: number, role: FlameRole) => {
+        const u = rows <= 1 ? 0 : 1 - gy / (rows - 1);
+        const { mx, my } = flameMapXY(gx, gy, cols, rows);
+        if (role === "tongue") return r3((Math.floor(hash(cfg.seed, gx, gy) * 4) / 8) + Math.min(0.25, u * 0.2));
+        if (role === "ember") {
+            const track = mx > 4 ? 0.5 : 0;
+            return r3(track + Math.max(0, 1 - my) * (1 / 12));
+        }
+        return 0;
+    };
+    const curveFor = (role: FlameRole) => {
+        let s = curves.get(role);
+        if (!s) { s = flameStops(role, easing); curves.set(role, s); }
+        return s;
+    };
+    const halo = haloDots(cols, rows, easing, (gx, gy, t) => {
+        let f = 0;
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                const role = flameRole(x, y, cols, rows);
+                if (!role) continue;
+                const o = occStops(curveFor(role), t + phaseOf(x, y, role));
+                if (o < 0.04) continue;
+                const d = Math.hypot(gx - x, gy - y);
+                f = Math.max(f, o * Math.max(0, 1 - d / 2.05) ** 2);
+            }
+        }
+        return f;
+    }, [{ fill: FLAME_GLOW, oAt: (f) => Math.max(0, Math.min(0.48, (f - 0.08) / 0.7)) }], { samples: 36, minOcc: 0.05 });
+    return [...halo, ...out];
 }
 
 export const isSonar = (c: Pick<Config, "art" | "rhythm">) => c.art === "sonar" || c.rhythm === "sonar";
@@ -901,6 +953,30 @@ function earthTile(lon: number, lat: number): "." | "#" | "*" {
     return ch === "#" || ch === "*" ? ch : ".";
 }
 
+/** On a 9×9 disc, thicken land by half a map cell so continents stay readable. */
+function earthTileAt(lon: number, lat: number, compact: boolean): "." | "#" | "*" {
+    const t = earthTile(lon, lat);
+    if (!compact || t !== ".") return t;
+    for (const dlon of [-0.14, 0.14]) {
+        const n = earthTile(lon + dlon, lat);
+        if (n === "#") return "#";
+    }
+    return t;
+}
+
+/** Camera-fixed sun from the right, slightly in front. Soft ~2-cell terminator. */
+function earthDay(gx: number, gy: number, cols: number, rows: number): number {
+    const { cx, cy, R } = globeR(cols, rows);
+    const dx = gx - cx, dy = cy - gy;
+    const d = Math.hypot(dx, dy);
+    if (d > R) return 0;
+    const z = Math.sqrt(Math.max(0, R * R - dx * dx - dy * dy));
+    const raw = (dx * 0.92 + dy * 0.05 + z * 0.38) / R;
+    const edge = 0.5;
+    const u = (raw + edge) / (2 * edge);
+    return Math.min(1, Math.max(0, u * u * (3 - 2 * u)));
+}
+
 function earthLandFill(lat: number): string {
     const a = Math.abs(lat);
     if (a > 1.1) return EARTH_ICE;
@@ -924,26 +1000,34 @@ export function globeDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const flip = cfg.direction === "left" || cfg.direction === "ccw" || cfg.direction === "up" || !!cfg.flipX;
     const { R } = globeR(cols, rows);
+    const compact = Math.min(cols, rows) <= 11;
     const out: SpecialDot[] = [];
-    const hold: Stop[] = [{ t: 0, o: 1 }, { t: 1, o: 1 }];
+    const hold = (o: number): Stop[] => [{ t: 0, o }, { t: 1, o }];
     for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
             const h = globeHit(gx, gy, cols, rows);
             if (!h) continue;
             const z = Math.sqrt(Math.max(0, 1 - (h.d / R) * (h.d / R)));
             const shade = 0.45 + 0.55 * z;
-            const ocean = mixHex(EARTH_OCEAN_DEEP, EARTH_OCEAN, shade);
-            out.push({ gx, gy, fill: ocean, overlay: false, p: 0, stops: hold });
+            const day = earthDay(gx, gy, cols, rows);
+            const dusk = Math.max(0, 1 - Math.abs(2 * day - 1));
+            // Night ocean is the base so the night side stays visible but dark.
+            out.push({ gx, gy, fill: EARTH_OCEAN_NIGHT, overlay: false, p: 0, stops: hold(1) });
+            if (dusk > 0.12) {
+                out.push({ gx, gy, fill: EARTH_DUSK, overlay: true, p: 0, stops: hold(Math.min(0.55, dusk * 0.7)) });
+            }
+            const dayOcean = mixHex(EARTH_OCEAN_DEEP, EARTH_OCEAN, shade);
+            if (day > 0.04) out.push({ gx, gy, fill: dayOcean, overlay: true, p: 0, stops: hold(day) });
+
             const oLand = (t: number) => {
                 const u = ((t % 1) + 1) % 1;
                 const omega = u * Math.PI * 2 * (flip ? -1 : 1);
-                const tile = earthTile(h.lon + omega, h.lat);
-                return tile === "#" ? 1 : 0;
+                return earthTileAt(h.lon + omega, h.lat, compact) === "#" ? 1 : 0;
             };
             const oIce = (t: number) => {
                 const u = ((t % 1) + 1) % 1;
                 const omega = u * Math.PI * 2 * (flip ? -1 : 1);
-                return earthTile(h.lon + omega, h.lat) === "*" ? 1 : 0;
+                return earthTileAt(h.lon + omega, h.lat, compact) === "*" ? 1 : 0;
             };
             let anyLand = false, anyIce = false;
             for (let i = 0; i < 24; i++) {
@@ -951,10 +1035,110 @@ export function globeDots(cfg: Config, easing: Easing): SpecialDot[] {
                 if (oLand(tt)) anyLand = true;
                 if (oIce(tt)) anyIce = true;
             }
-            if (anyLand) out.push({ gx, gy, fill: earthLandFill(h.lat), overlay: true, p: 0, stops: sampleCurve(oLand, easing, 48) });
-            if (anyIce) out.push({ gx, gy, fill: EARTH_ICE, overlay: true, p: 0, stops: sampleCurve(oIce, easing, 48) });
+            if (anyLand) {
+                const landDay = earthLandFill(h.lat);
+                out.push({ gx, gy, fill: EARTH_LAND_NIGHT, overlay: true, p: 0, stops: sampleCurve((t) => oLand(t) * (0.55 + 0.2 * (1 - day)), easing, 48) });
+                if (day > 0.04) out.push({ gx, gy, fill: landDay, overlay: true, p: 0, stops: sampleCurve((t) => oLand(t) * day, easing, 48) });
+            }
+            if (anyIce) {
+                out.push({ gx, gy, fill: EARTH_ICE_NIGHT, overlay: true, p: 0, stops: sampleCurve((t) => oIce(t) * (0.55 + 0.2 * (1 - day)), easing, 48) });
+                if (day > 0.04) out.push({ gx, gy, fill: EARTH_ICE, overlay: true, p: 0, stops: sampleCurve((t) => oIce(t) * day, easing, 48) });
+            }
         }
     }
     return out;
 }
 
+export const isHeartbeat = (c: Pick<Config, "art" | "rhythm">) => c.art === "heart" && c.rhythm === "pulse";
+
+/** Filled 9×9 heart used by the Heartbeat loader (same cells as the icon stamp). */
+const HEART_FILLED_CELLS: Array<[number, number]> = [
+    [2, 2], [3, 2], [5, 2], [6, 2],
+    [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3],
+    [2, 4], [3, 4], [4, 4], [5, 4], [6, 4],
+    [3, 5], [4, 5], [5, 5],
+    [4, 6],
+];
+
+function heartCells(cols: number, rows: number): Array<[number, number]> {
+    if (cols === 9 && rows === 9) return HEART_FILLED_CELLS;
+    const out: Array<[number, number]> = [];
+    for (const [x, y] of HEART_FILLED_CELLS) {
+        out.push([
+            Math.round((x / 8) * Math.max(0, cols - 1)),
+            Math.round((y / 8) * Math.max(0, rows - 1)),
+        ]);
+    }
+    return out;
+}
+
+export const HEART_HALO = "#5a0808";
+
+export function heartbeatDots(cfg: Config, easing: Easing): SpecialDot[] {
+    const { cols, rows } = cfg;
+    const fill = cfg.colors[0] ?? "#ff2d2d";
+    const def = RHYTHM_BY_ID.pulse;
+    const floor = cfg.floor ?? 0.05;
+    const raw = sampleStops(def.pts, easing);
+    const beat: Stop[] = raw.map((s) => ({ t: s.t, o: Math.min(1, floor + (1 - floor) * s.o) }));
+    const cells = heartCells(cols, rows);
+    const halo = haloDots(cols, rows, easing, (gx, gy, t) => {
+        const b = occStops(beat, t);
+        let f = 0;
+        for (const [x, y] of cells) {
+            const d = Math.hypot(gx - x, gy - y);
+            f = Math.max(f, Math.max(0, 1 - d / 2.1) ** 2);
+        }
+        return f * b;
+    }, [{ fill: HEART_HALO, oAt: (f) => Math.max(0, Math.min(0.55, (f - 0.06) / 0.65)) }], { samples: 40, minOcc: 0.04 });
+    const body: SpecialDot[] = cells.map(([gx, gy]) => ({ gx, gy, fill, overlay: true, p: 0, stops: beat }));
+    return [...halo, ...body];
+}
+
+export const FIREWORK_HALO = "#5a3a00";
+
+/** Dim yellow falloff around the burst, crackle sparkles, and a faint launch-trail glow. */
+export function fireworksHaloDots(cfg: Config, easing: Easing): SpecialDot[] {
+    const { cols, rows } = cfg;
+    const fwMx = (cols - 1) / 2;
+    const fwMy = rows > cols + 1 ? Math.round((rows - 1) * 0.36) : (rows - 1) / 2;
+    const fwRMax = Math.max(0.5, Math.min(fwMx, fwMy, cols - 1 - fwMx) - 0.2);
+    const seed = cfg.seed;
+    const yellow = cfg.colors[0] ?? "#ffd000";
+    const fill = darkenHex(yellow, 0.62);
+    const occ: Array<Array<(t: number) => number>> = [];
+    for (let gy = 0; gy < rows; gy++) {
+        occ[gy] = [];
+        for (let gx = 0; gx < cols; gx++) {
+            const dx = gx - fwMx, dy = gy - fwMy;
+            const r = Math.hypot(dx, dy);
+            const ax = Math.abs(dx), ay = Math.abs(dy);
+            const rc = Math.max(ax, ay);
+            const onLaunch = Math.abs(dx) < 0.51 && gy > fwMy;
+            const onCardinal = Math.min(ax, ay) <= 0.51;
+            const onDiagonal = Math.abs(ax - ay) <= 0.51;
+            const isSparkle = r >= 1.1 && r <= fwRMax + 0.9 && !onLaunch && !onCardinal && !onDiagonal && hash(seed + 41, gx, gy) > 0.34;
+            const role: FireworkRole | null = r < 0.85 ? "center" : onLaunch ? "launch" : onCardinal ? "cardinal" : onDiagonal ? "diagonal" : isSparkle ? "sparkle" : null;
+            if (!role) {
+                occ[gy][gx] = () => 0;
+                continue;
+            }
+            const stops = fireworksStops(r, fwRMax, rc, role, easing, { gx, gy, burstX: fwMx, burstY: fwMy, bottomY: rows - 1, seed });
+            occ[gy][gx] = (t) => occStops(stops, t);
+        }
+    }
+    return haloDots(cols, rows, easing, (gx, gy, t) => {
+        let f = 0;
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                const o = occ[y][x](t);
+                if (o < 0.04) continue;
+                const d = Math.hypot(gx - x, gy - y);
+                const launchCol = Math.abs(x - fwMx) < 0.51 && y > fwMy;
+                const half = launchCol && t < 0.3 ? 1.65 : 2.0;
+                f = Math.max(f, o * Math.max(0, 1 - d / half) ** 2);
+            }
+        }
+        return f;
+    }, [{ fill, oAt: (f) => Math.max(0, Math.min(0.45, (f - 0.06) / 0.7)) }], { samples: 48, minOcc: 0.04 });
+}

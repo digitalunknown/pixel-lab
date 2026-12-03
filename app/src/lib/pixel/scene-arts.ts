@@ -43,27 +43,32 @@ function chapterWeight(t: number, i: number): number {
 }
 
 function inSun(gx: number, gy: number, cols: number, rows: number): number {
-    const cx = (cols - 1) / 2, cy = (rows - 1) / 2 + 0.2;
+    const cx = (cols - 1) / 2, cy = (rows - 1) / 2;
     const dx = gx - cx, dy = gy - cy;
     const r = Math.hypot(dx, dy);
-    const discR = Math.min(cols, rows) * 0.22;
-    if (r <= discR + 0.15) return 1;
-    // 8 rays
+    const discR = Math.min(cols, rows) <= 11 ? 1.55 : Math.min(cols, rows) * 0.22;
+    if (r <= discR + 0.05) return 1;
     const ang = Math.atan2(dy, dx);
     const ray = Math.round(ang / (Math.PI / 4));
     const a0 = ray * (Math.PI / 4);
     let da = ang - a0;
     while (da > Math.PI) da -= TAU;
     while (da < -Math.PI) da += TAU;
-    const along = r;
-    if (Math.abs(da) < 0.22 && along > discR + 0.4 && along < discR + Math.min(cols, rows) * 0.32) return 1;
+    const rayLen = Math.min(cols, rows) <= 11 ? 3.15 : discR + Math.min(cols, rows) * 0.32;
+    if (Math.abs(da) < 0.28 && r > discR + 0.35 && r < rayLen) return 1;
     return 0;
 }
 
 function inCloud(gx: number, gy: number, cols: number, rows: number): number {
+    if (Math.min(cols, rows) <= 11) {
+        // Compact 9×9 cloud: a two-row puff sitting in the upper third.
+        const cx = (cols - 1) / 2;
+        if (gy === 1 && Math.abs(gx - cx) <= 1) return 1;
+        if (gy === 2 && Math.abs(gx - cx) <= 2) return 1;
+        return 0;
+    }
     const cx = (cols - 1) / 2;
     const top = rows * 0.28;
-    // three overlapping puffs
     const puffs: Array<[number, number, number]> = [
         [cx - cols * 0.22, top, Math.max(1.4, cols * 0.16)],
         [cx, top - 0.4, Math.max(1.6, cols * 0.2)],
@@ -73,50 +78,109 @@ function inCloud(gx: number, gy: number, cols: number, rows: number): number {
     return 0;
 }
 
-function inRain(gx: number, gy: number, _cols: number, rows: number, t: number): number {
-    const cloudBottom = rows * 0.42;
+function inRain(gx: number, gy: number, cols: number, rows: number, t: number): number {
+    const compact = Math.min(cols, rows) <= 11;
+    const cloudBottom = compact ? 2.6 : rows * 0.42;
     if (gy < cloudBottom) return 0;
-    const col = gx;
-    const speed = 1.6;
-    const phase = hash(col, 3, 1);
-    const u = (gy / rows + t * speed + phase) % 1;
-    const drop = u < 0.22 && (col + Math.floor(t * 8 + phase * 10)) % 2 === 0;
-    return drop ? 1 : 0;
+    const phase = hash(gx, 3, 1);
+    const speed = compact ? 1.9 : 1.6;
+    const u = ((gy / rows) * 0.9 + t * speed + phase) % 1;
+    // Denser on 9×9 so the rain chapter is obvious: a 2-cell streak, every column, staggered.
+    const stride = compact ? 1 : 2;
+    const on = (gx + Math.floor(t * 10 + phase * 8)) % stride === 0;
+    const drop = compact ? u < 0.38 : u < 0.22 && on;
+    if (!drop) return 0;
+    if (compact && !on && u > 0.22) return 0;
+    return compact && u < 0.16 ? 1 : 1;
 }
 
-function inSnow(gx: number, gy: number, _cols: number, rows: number, t: number): number {
-    const cloudBottom = rows * 0.4;
-    if (gy < cloudBottom - 0.2) return 0;
+function inSnow(gx: number, gy: number, cols: number, rows: number, t: number): number {
+    const compact = Math.min(cols, rows) <= 11;
+    const cloudBottom = compact ? 2.4 : rows * 0.4;
+    if (gy < cloudBottom) return 0;
     const phase = hash(gx, gy, 7);
-    const uy = (gy / rows * 0.85 + t * 0.7 + phase) % 1;
-    // sparse flakes on a staggered lattice
-    const lat = (gx + Math.floor((gy + t * 6 + phase * 4))) % 3 === 0 && uy < 0.35;
+    const drift = Math.sin((t + phase) * TAU) * (compact ? 0.35 : 0.15);
+    const uy = ((gy / rows) * 0.8 + t * (compact ? 0.55 : 0.7) + phase) % 1;
+    // Clearly visible flakes: a staggered every-other lattice, lit for a good chunk of their fall.
+    const lat = compact
+        ? ((gx + Math.floor(gy + drift + t * 4 + phase * 3)) % 2 === 0) && uy < 0.62
+        : ((gx + Math.floor((gy + t * 6 + phase * 4))) % 3 === 0) && uy < 0.35;
     return lat ? 1 : 0;
 }
+
+const SUN_HALO = "#7a4a00";
+const RAIN_HALO = "#0c2848";
+const SNOW_HALO = "#3a4860";
 
 export function weatherDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const out: SpecialDot[] = [];
     const push = (gx: number, gy: number, fill: string, oAt: (t: number) => number) => {
-        out.push({ gx, gy, fill, overlay: true, p: 0, stops: sampleCurve(oAt, easing, 36) });
+        const stops = sampleCurve(oAt, easing, 36);
+        if (!stops.some((s) => s.o > 0.05)) return;
+        out.push({ gx, gy, fill, overlay: true, p: 0, stops });
     };
+    const sunOf = (gx: number, gy: number) => inSun(gx, gy, cols, rows);
+    const cloudOf = (gx: number, gy: number) => inCloud(gx, gy, cols, rows);
+    const cx = (cols - 1) / 2, cy = (rows - 1) / 2;
+    const discR = Math.min(cols, rows) <= 11 ? 1.55 : Math.min(cols, rows) * 0.22;
+
+    // Warm sun halo, cooler fainter halos for rain and snow — wide field, low cap, so shapes stay crisp.
+    const sunHalo = haloDots(cols, rows, easing, (gx, gy, t) => {
+        const w = chapterWeight(t, 0);
+        if (w < 0.04) return 0;
+        let f = 0;
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+            if (!sunOf(x, y)) continue;
+            const d = Math.hypot(gx - x, gy - y);
+            f = Math.max(f, Math.max(0, 1 - d / 2.05) ** 2);
+        }
+        return f * w;
+    }, [{ fill: SUN_HALO, oAt: (f) => Math.max(0, Math.min(0.5, (f - 0.08) / 0.7)) }], { samples: 36, minOcc: 0.05 });
+
+    const rainHalo = haloDots(cols, rows, easing, (gx, gy, t) => {
+        const w = chapterWeight(t, 1);
+        if (w < 0.04) return 0;
+        let f = 0;
+        if (cloudOf(gx, gy)) f = Math.max(f, 0.7);
+        const rain = inRain(gx, gy, cols, rows, t);
+        if (rain) f = Math.max(f, 1);
+        else {
+            for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                if (inRain(gx + dx, gy + dy, cols, rows, t)) f = Math.max(f, 0.55);
+            }
+        }
+        return f * w;
+    }, [{ fill: RAIN_HALO, oAt: (f) => Math.max(0, Math.min(0.32, (f - 0.12) / 0.8)) }], { samples: 36, minOcc: 0.05 });
+
+    const snowHalo = haloDots(cols, rows, easing, (gx, gy, t) => {
+        const w = chapterWeight(t, 2);
+        if (w < 0.04) return 0;
+        let f = 0;
+        if (cloudOf(gx, gy)) f = Math.max(f, 0.7);
+        if (inSnow(gx, gy, cols, rows, t)) f = Math.max(f, 1);
+        else {
+            for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                if (inSnow(gx + dx, gy + dy, cols, rows, t)) f = Math.max(f, 0.5);
+            }
+        }
+        return f * w;
+    }, [{ fill: SNOW_HALO, oAt: (f) => Math.max(0, Math.min(0.3, (f - 0.12) / 0.8)) }], { samples: 36, minOcc: 0.05 });
+
+    out.push(...sunHalo, ...rainHalo, ...snowHalo);
+
     for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
-            const sun = inSun(gx, gy, cols, rows);
-            const cloud = inCloud(gx, gy, cols, rows);
-            const isRay = sun && !((Math.hypot(gx - (cols - 1) / 2, gy - (rows - 1) / 2) ) <= Math.min(cols, rows) * 0.22 + 0.15);
-            if (sun) {
-                push(gx, gy, isRay ? SUN_RAY : SUN, (t) => sun * chapterWeight(t, 0));
-            }
-            if (cloud) {
-                push(gx, gy, CLOUD, (t) => cloud * Math.max(chapterWeight(t, 1), chapterWeight(t, 2)));
-            }
-            // rain and snow are time-varying per cell
+            const sun = sunOf(gx, gy);
+            const cloud = cloudOf(gx, gy);
+            const isRay = sun && Math.hypot(gx - cx, gy - cy) > discR + 0.15;
+            if (sun) push(gx, gy, isRay ? SUN_RAY : SUN, (t) => sun * chapterWeight(t, 0));
+            if (cloud) push(gx, gy, CLOUD, (t) => cloud * Math.max(chapterWeight(t, 1), chapterWeight(t, 2)));
             push(gx, gy, RAIN, (t) => inRain(gx, gy, cols, rows, t) * chapterWeight(t, 1));
             push(gx, gy, SNOW, (t) => inSnow(gx, gy, cols, rows, t) * chapterWeight(t, 2));
         }
     }
-    return out.filter((d) => d.stops.some((s) => s.o > 0.05));
+    return out;
 }
 
 // ---------- Plasma orb ----------
@@ -135,23 +199,24 @@ type Bolt = { t0: number; dur: number; ang: number; seed: number; forks: number 
 type Seg = [number, number, number, number];
 
 const PLASMA_BOLTS: Bolt[] = [
-    { t0: 0.00, dur: 0.20, ang: 0.40, seed: 11, forks: 0 },
-    { t0: 0.08, dur: 0.18, ang: 3.55, seed: 23, forks: 1 },
-    { t0: 0.20, dur: 0.20, ang: 1.85, seed: 37, forks: 0 },
-    { t0: 0.30, dur: 0.18, ang: 5.00, seed: 41, forks: 1 },
-    { t0: 0.42, dur: 0.20, ang: 0.95, seed: 53, forks: 0 },
-    { t0: 0.52, dur: 0.18, ang: 4.20, seed: 67, forks: 1 },
-    { t0: 0.64, dur: 0.20, ang: 2.50, seed: 71, forks: 0 },
-    { t0: 0.74, dur: 0.18, ang: 5.80, seed: 83, forks: 1 },
-    { t0: 0.86, dur: 0.20, ang: 1.30, seed: 97, forks: 0 },
+    { t0: 0.00, dur: 0.28, ang: 0.55, seed: 11, forks: 1 },
+    { t0: 0.06, dur: 0.24, ang: 2.35, seed: 23, forks: 1 },
+    { t0: 0.16, dur: 0.26, ang: 4.00, seed: 37, forks: 1 },
+    { t0: 0.28, dur: 0.24, ang: 5.55, seed: 41, forks: 1 },
+    { t0: 0.38, dur: 0.28, ang: 1.25, seed: 53, forks: 1 },
+    { t0: 0.48, dur: 0.24, ang: 3.15, seed: 67, forks: 1 },
+    { t0: 0.58, dur: 0.26, ang: 4.85, seed: 71, forks: 1 },
+    { t0: 0.70, dur: 0.24, ang: 0.95, seed: 83, forks: 1 },
+    { t0: 0.80, dur: 0.26, ang: 2.85, seed: 97, forks: 1 },
+    { t0: 0.90, dur: 0.24, ang: 5.10, seed: 13, forks: 1 },
 ];
 
 const PLASMA_ARCS: Bolt[] = [
-    { t0: 0.07, dur: 0.07, ang: 1.50, seed: 101, forks: 0 },
-    { t0: 0.27, dur: 0.06, ang: 3.10, seed: 103, forks: 0 },
-    { t0: 0.49, dur: 0.07, ang: 5.20, seed: 107, forks: 0 },
-    { t0: 0.71, dur: 0.06, ang: 0.60, seed: 109, forks: 0 },
-    { t0: 0.91, dur: 0.07, ang: 4.70, seed: 113, forks: 0 },
+    { t0: 0.10, dur: 0.08, ang: 1.70, seed: 101, forks: 0 },
+    { t0: 0.32, dur: 0.07, ang: 3.40, seed: 103, forks: 0 },
+    { t0: 0.54, dur: 0.08, ang: 5.25, seed: 107, forks: 0 },
+    { t0: 0.76, dur: 0.07, ang: 0.70, seed: 109, forks: 0 },
+    { t0: 0.92, dur: 0.08, ang: 4.40, seed: 113, forks: 0 },
 ];
 
 function distSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
@@ -192,14 +257,14 @@ function boltSegments(cx: number, cy: number, R: number, ang: number, seed: numb
     // Tuned so a 9×9 orb keeps 1-dot-wide jagged bolts instead of branching blobs.
     const hop = Math.floor(t * 10 + seed * 3);
     const endAng = ang + (hash(hop, seed, 1) - 0.5) * (short ? 0.45 : 0.7);
-    const endR = R * (short ? 0.68 + 0.18 * hash(hop, seed, 2) : 0.9 + 0.1 * hash(hop, seed, 2));
-    const startR = R * (short ? 0.4 : 0.26);
+    const endR = R * (short ? 0.78 + 0.16 * hash(hop, seed, 2) : 0.98 + 0.08 * hash(hop, seed, 2));
+    const startR = R * (short ? 0.42 : 0.42);
     let sx = cx + Math.cos(ang) * startR;
     let sy = cy + Math.sin(ang) * startR;
     let ex = cx + Math.cos(endAng) * endR;
     let ey = cy + Math.sin(endAng) * endR;
     [sx, sy] = clampInOrb(cx, cy, R, sx, sy);
-    [ex, ey] = clampInOrb(cx, cy, R, ex, ey);
+    [ex, ey] = clampInOrb(cx, cy, R + 0.2, ex, ey);
     const nMid = 1;
     const pts: [number, number][] = [[sx, sy]];
     for (let i = 1; i <= nMid; i++) {
@@ -208,7 +273,7 @@ function boltSegments(cx: number, cy: number, R: number, ang: number, seed: numb
         let y = sy + (ey - sy) * u;
         const px = -(ey - sy), py = ex - sx;
         const plen = Math.hypot(px, py) || 1;
-        const amp = R * (short ? 0.08 : 0.12) * (0.45 + 0.55 * Math.sin(u * Math.PI));
+        const amp = R * (short ? 0.1 : 0.16) * (0.45 + 0.55 * Math.sin(u * Math.PI));
         const jag = (hash(hop, seed, 10 + i) - 0.5) * 2 * amp;
         x += (px / plen) * jag;
         y += (py / plen) * jag;
@@ -222,7 +287,7 @@ function boltSegments(cx: number, cy: number, R: number, ang: number, seed: numb
         const srcI = Math.min(1 + (f % Math.max(1, pts.length - 2)), pts.length - 2);
         const [fx, fy] = pts[srcI];
         const forkAng = endAng + (f % 2 === 0 ? 1 : -1) * (0.55 + 0.5 * hash(hop, seed, 20 + f));
-        const forkLen = R * (0.18 + 0.14 * hash(hop, seed, 30 + f));
+        const forkLen = R * (0.32 + 0.22 * hash(hop, seed, 30 + f));
         let [tex, tey] = clampInOrb(cx, cy, R, fx + Math.cos(forkAng) * forkLen, fy + Math.sin(forkAng) * forkLen);
         segs.push([fx, fy, tex, tey]);
     }
@@ -250,23 +315,24 @@ export function plasmaDots(cfg: Config, easing: Easing): SpecialDot[] {
 
     const heatAt = (gx: number, gy: number, t: number, mode: "tight" | "wide" | "core") => {
         const r = Math.hypot(gx - cx, gy - cy);
-        // Keep the orb circular — no glass ring, and no halo leaking into the corners.
-        if (r > R + 0.25) return 0;
+        // Halo may reach the corners so the 9×9 reads as a filled orb, not a tiny plus.
+        if (r > R + 0.85) return 0;
         const pulse = 0.92 + 0.08 * Math.sin(t * TAU * 2.2);
         let o = 0;
         if (mode === "core") {
-            const coreR = 0.8;
+            // Hot 3×3 (centre + cardinals + diagonals).
+            const coreR = 1.55;
             if (r <= coreR) o = (0.9 + 0.1 * (1 - r / coreR)) * pulse;
             return Math.min(1, o);
         }
         if (mode === "tight") {
-            const coreR = 1.2;
-            if (r <= coreR) o = Math.max(o, (0.88 + 0.12 * (1 - r / coreR)) * pulse);
+            const coreR = 1.55;
+            if (r <= coreR) o = Math.max(o, (0.9 + 0.1 * (1 - r / coreR)) * pulse);
         } else {
-            const haloR = 2.55;
-            if (r <= haloR) o = Math.max(o, 0.9 * pulse * Math.pow(Math.max(0, 1 - r / haloR), 1.35));
+            const haloR = 3.85;
+            if (r <= haloR) o = Math.max(o, 0.95 * pulse * Math.pow(Math.max(0, 1 - r / haloR), 1.15));
         }
-        const half = mode === "tight" ? 0.38 : 1.35;
+        const half = mode === "tight" ? 0.4 : 2.05;
         const visit = (b: Bolt, short: boolean) => {
             const env = boltEnvelope(t, b.t0, b.dur, b.seed);
             if (env < 0.04) return;
@@ -288,11 +354,11 @@ export function plasmaDots(cfg: Config, easing: Easing): SpecialDot[] {
         easing,
         (gx, gy, t) => heatAt(gx, gy, t, "wide"),
         [
-            // Dimmer, darker Pulse shade a cell or two out from the core and bolts.
-            { fill: (gx, gy) => darkenHex(colorAt(gx, gy), 0.62), oAt: (f) => Math.max(0, Math.min(0.34, (f - 0.1) / 0.75)) },
-            // Tight, nearly full-bright Pulse spine and core — this is the lightning.
+            // Clearly visible 2-cell Pulse falloff around the core and bolts.
+            { fill: (gx, gy) => darkenHex(colorAt(gx, gy), 0.48), oAt: (f) => Math.max(0, Math.min(0.58, (f - 0.06) / 0.7)) },
+            // Tight, nearly full-bright Pulse 3×3 core and 1-dot bolts.
             { fill: (gx, gy) => colorAt(gx, gy), fieldAt: (gx, gy, t) => heatAt(gx, gy, t, "tight"), oAt: (f) => f },
-            // Tiny hotter highlight on the very centre.
+            // Hotter highlight across the 3×3 core.
             { fill: coreFill, fieldAt: (gx, gy, t) => heatAt(gx, gy, t, "core"), oAt: (f) => f },
         ],
         { samples: 48, minOcc: 0.05 },

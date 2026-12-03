@@ -1,7 +1,7 @@
 import { buildMask } from "./arts";
 import { hash } from "./rand";
 import { RHYTHM_BY_ID, barwaveOrigin, barwaveStops, fireworksStops, flyoutShift, flyoutStops, meterStops, sampleStops, taillightStops } from "./rhythms";
-import { flameDots, globeDots, isColorLocked, isFlame, isGlobe, isPacman, isPond, isRocket, isSonar, isUsFlag, pacmanDots, pondStops, rocketDots, sonarDots, usflagDots } from "./special";
+import { flameDots, fireworksHaloDots, globeDots, heartbeatDots, isColorLocked, isFlame, isGlobe, isHeartbeat, isPacman, isPond, isRocket, isSonar, isUsFlag, pacmanDots, pondStops, rocketDots, sonarDots, usflagDots } from "./special";
 import { clockDots, isClock, isMarquee, marqueeDots } from "./text-arts";
 import { isLava, isPlasma, isThink, isUpload, isWeather, lavaDots, plasmaDots, thinkDots, uploadDots, weatherDots } from "./scene-arts";
 import type { Config, Dot, Model, Stop } from "./types";
@@ -385,7 +385,7 @@ export function buildModel(cfg: Config): Model {
         return d;
     });
 
-    const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : isGlobe(cfg) ? globeDots(cfg, cfg.easing) : isMarquee(cfg) ? marqueeDots(cfg, cfg.easing) : isClock(cfg) ? clockDots(cfg, cfg.easing) : isSonar(cfg) ? sonarDots(cfg, cfg.easing) : isWeather(cfg) ? weatherDots(cfg, cfg.easing) : isPlasma(cfg) ? plasmaDots(cfg, cfg.easing) : isLava(cfg) ? lavaDots(cfg, cfg.easing) : isThink(cfg) ? thinkDots(cfg, cfg.easing) : isUpload(cfg) ? uploadDots(cfg, cfg.easing) : null;
+    const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : isGlobe(cfg) ? globeDots(cfg, cfg.easing) : isMarquee(cfg) ? marqueeDots(cfg, cfg.easing) : isClock(cfg) ? clockDots(cfg, cfg.easing) : isSonar(cfg) ? sonarDots(cfg, cfg.easing) : isWeather(cfg) ? weatherDots(cfg, cfg.easing) : isPlasma(cfg) ? plasmaDots(cfg, cfg.easing) : isLava(cfg) ? lavaDots(cfg, cfg.easing) : isThink(cfg) ? thinkDots(cfg, cfg.easing) : isUpload(cfg) ? uploadDots(cfg, cfg.easing) : isHeartbeat(cfg) ? heartbeatDots(cfg, cfg.easing) : null;
     if (special) {
         const cellAt = (gx: number, gy: number) => {
             const x = round(padPx + gx * cell + inset, 3);
@@ -409,6 +409,29 @@ export function buildModel(cfg: Config): Model {
         }
         lit.length = 0;
         lit.push(...next);
+    } else if (cfg.rhythm === "fireworks") {
+        const cellAt = (gx: number, gy: number) => {
+            const x = round(padPx + gx * cell + inset, 3);
+            const y = round(padPx + gy * cell + inset, 3);
+            return { x, y };
+        };
+        const keys = new Map<string, number>();
+        // Reuse existing fireworks curves; only add new halo curve indices.
+        curves.forEach((st, i) => {
+            const sig = st.map((s) => `${s.t}:${s.o}`).join("|") + "|0";
+            if (!keys.has(sig)) keys.set(sig, i);
+        });
+        for (const d of fireworksHaloDots(cfg, cfg.easing)) {
+            const sig = d.stops.map((st) => `${st.t}:${st.o}`).join("|") + `|${d.overlay ? 1 : 0}`;
+            let ci = keys.get(sig);
+            if (ci == null) {
+                ci = curves.length;
+                keys.set(sig, ci);
+                curves.push(d.stops);
+            }
+            const pos = cellAt(d.gx, d.gy);
+            lit.push({ x: pos.x, y: pos.y, p: d.p ?? 0, m: 1, fill: d.fill, ci, overlay: d.overlay || undefined });
+        }
     }
 
     // Order dots by animation group (same phase + speed together, first-appearance order) so every export agrees.
