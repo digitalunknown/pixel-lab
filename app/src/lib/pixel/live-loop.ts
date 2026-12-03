@@ -49,8 +49,11 @@ export function liveLoopPending() {
     return cbs.size;
 }
 
-/** At most this many gallery cards run a live canvas at once. Others show a still frame until a slot frees. */
-export const MAX_LIVE_CARDS = 8;
+/**
+ * Safety ceiling only: every card that is on screen plays (a 2560px-wide desktop shows ~20; off-screen cards are released,
+ * and cards scrolling into view wait for the scroll to settle). Earlier caps of 6/8 left visible desktop cards frozen.
+ */
+export const MAX_LIVE_CARDS = 40;
 
 type Slot = { id: number; want: boolean; notify: (has: boolean) => void };
 const slots: Slot[] = [];

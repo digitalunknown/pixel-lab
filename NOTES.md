@@ -10,6 +10,14 @@
 
 
 
+## v2.55 — Every on-screen gallery card plays on desktop (Peter t348u/t349u)
+- Root cause: the Gallery let only 8 cards animate at once (MAX_LIVE_CARDS=8). A Mac screen shows 12 cards (1440x900) to 20 (2560x1440), so everything after the first 8 in feed order (Lava Lamp, Earth, Thinking, Upload, ... i.e. "everything after Plasma") stayed a frozen still. Phones/iPads fit <=8 so they looked fine; that's why the v2.53/v2.54 iOS fixes didn't help. Prod v2.54: 1440x900 12 on screen / 8 live; 2560x1440 20 on screen / 8 live.
+- Fix: MAX_LIVE_CARDS 8 -> 40 (safety ceiling only; off-screen cards are still released and scroll-in still waits for settle). Visuals unchanged.
+- Also: icon:stop baked at grid 7 rendered blank (9->7 floor resample dropped the outline cols); bake grid now 9.
+- Not the cause (checked): prod caching (index no-store, hashed immutable assets, no SW), reduced motion (Gallery always plays, verified under emulated reduce), IO/visibility, WebKit OffscreenCanvas worker path.
+- Tests: tools/check-playing-v255.cjs (screenshot pixel-diff of every card >=60% on screen; iphone, iphone-reduced, ipad, desktop 1440, desktop-xl 2560; Chromium + WebKit; scroll 0/2000/9000), tools/ui-test-v255.cjs (v2.54 suite + those + Stop has lit dots; spurious-scroll sample window 700ms -> 1.3s because Clock ticks once a second), tools/perf-v255-desktop.cjs.
+- Perf (2560x1440): 1x CPU fling 59.7-59.8fps, max 33ms (v2.54: 59.6-59.9, max 33-50) with 21 live vs 9. 4x CPU heavier: 1440 fling 47.9 vs 55.5fps; 2560 24 vs 5 frames >20ms. Follow-up if needed: worker pool / shared worker.
+
 ## v2.54 — Visible gallery cards play after scroll (Peter t347u)
 - After v2.53 some cards stayed still. Root cause: the "wait until scroll settles" gate reset its 140ms timer on every `scroll` event, even when the page wasn't moving. iOS Safari keeps firing those (URL bar, bounce) after you stop, so cards that scrolled into view never started. Already-playing cards kept playing (`liveRef`).
 - Fix: settle when the *scroll position* has been unchanged for 180ms, ignoring extra events at the same position. Also listen on the gallery scroller (desktop/iPad use `lg:h-dvh` + overflow, not the window). IntersectionObserver is backed by a layout check on scroll/resize.

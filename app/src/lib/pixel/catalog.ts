@@ -124,7 +124,7 @@ const BAKES: Record<string, Bake> = {
     "icon:minus": { grid: 7, color: BAKE_COLORS.white, duration: 2.6 },
     "icon:play": { grid: 9, color: BAKE_COLORS.lime, duration: 1.6 },
     "icon:pause": { grid: 9, color: BAKE_COLORS.yellow, duration: 2.2 },
-    "icon:stop": { grid: 7, color: BAKE_COLORS.red, duration: 2.4 },
+    "icon:stop": { grid: 9, color: BAKE_COLORS.red, duration: 2.4 },
     "icon:heart": { grid: 9, color: BAKE_COLORS.red, duration: 1.5 },
     "icon:bolt": { grid: 9, color: BAKE_COLORS.yellow, duration: 1.4 },
     "icon:sparkle": { grid: 9, color: BAKE_COLORS.lime, duration: 2 },
