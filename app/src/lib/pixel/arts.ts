@@ -805,21 +805,9 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
     fireworks: {
         label: "Fireworks",
         prim: () => ({}),
-        mask: (c) => {
-            const { cols, rows } = c;
-            const cx = (cols - 1) / 2;
-            const cy = (rows - 1) / 2;
-            const half = 0.51;
-            const out = new Array(cols * rows).fill(false);
-            for (let y = 0; y < rows; y++) {
-                for (let x = 0; x < cols; x++) {
-                    const ax = Math.abs(x - cx);
-                    const ay = Math.abs(y - cy);
-                    if (Math.min(ax, ay) <= half || Math.abs(ax - ay) <= half) out[y * cols + x] = true;
-                }
-            }
-            return out;
-        },
+        // Full field: a rocket climbs the centre column, then an 8-ray burst plus
+        // off-axis crackle sparkles light around it. Occupancy keeps unused cells dark.
+        mask: (c) => new Array<boolean>(c.cols * c.rows).fill(true),
     },
     aventador: {
         label: "Aventador",

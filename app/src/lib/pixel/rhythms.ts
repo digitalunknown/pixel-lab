@@ -1,4 +1,5 @@
 import type { Direction, Easing, Kind, Rhythm, Stop } from "./types";
+import { hash } from "./rand";
 
 /**
  * Every rhythm is ONE brightness curve over a dot's local loop (u = 0..1). Dots never move or change size, they only
@@ -353,26 +354,63 @@ const pulse = (t: number, peak: number, attack: number, decay: number): number =
     return (1 - u) * (1 - u);
 };
 
-export type FireworkRole = "center" | "cardinal" | "diagonal";
+export type FireworkRole = "launch" | "center" | "cardinal" | "diagonal" | "sparkle";
+
+export type FireworkOpts = {
+    gx: number;
+    gy: number;
+    burstX: number;
+    burstY: number;
+    bottomY: number;
+    seed: number;
+};
 
 /**
- * Per-cell Fireworks curve. `r` is the Euclidean distance from the grid centre,
- * `rMax` is the farthest ray cell, `rc` is the Chebyshev radius (for plus / x membership).
+ * Per-cell Fireworks curve. A rocket climbs the centre column, bursts, then
+ * crackle sparkles twinkle around the fading rays. `r` is Euclidean distance
+ * from the burst point; `rMax` is the ray length; `rc` is Chebyshev radius.
  */
-export function fireworksStops(r: number, rMax: number, rc: number, role: FireworkRole, easing: Easing): Stop[] {
+export function fireworksStops(r: number, rMax: number, rc: number, role: FireworkRole, easing: Easing, opts: FireworkOpts): Stop[] {
+    const tHit = 0.30;
+    const { gx, gy, burstY, bottomY, seed } = opts;
     const oAt = (t: number): number => {
         let o = 0;
-        if (role === "center") return pulse(t, 0.07, 0.05, 0.16);
-        if (rc <= 1.2) {
-            if (role === "cardinal") o = Math.max(o, pulse(t, 0.16, 0.05, 0.12));
-            if (role === "diagonal") o = Math.max(o, pulse(t, 0.24, 0.05, 0.12));
-            // Hollow 8-point star: the inner ring lights together once the centre has gone out.
-            o = Math.max(o, pulse(t, 0.32, 0.04, 0.1));
+        // Launch: a single bright head and a short faint trail climb from the bottom.
+        if (role === "launch" || (role === "center" && t < tHit)) {
+            if (t >= 0 && t < tHit) {
+                const u = Math.min(1, t / tHit);
+                const ease = 1 - (1 - u) * (1 - u);
+                const yRocket = bottomY + (burstY - bottomY) * ease;
+                const dist = Math.abs(gy - yRocket);
+                const head = Math.max(0, 1 - dist / 0.7);
+                const trail = gy > yRocket && gy < yRocket + 2.2 ? Math.max(0, 1 - (gy - yRocket) / 2.2) * 0.42 : 0;
+                o = Math.max(o, head, trail);
+            }
         }
-        const u = rMax <= 1 ? 0 : Math.min(1, Math.max(0, (r - 1) / Math.max(1e-6, rMax - 1)));
-        const peak = 0.36 + 0.34 * u;
-        const decay = 0.18 + 0.08 * u;
-        o = Math.max(o, pulse(t, peak, 0.06, decay));
+        if (role === "center") o = Math.max(o, pulse(t, tHit, 0.05, 0.16));
+        const rayLike = role === "cardinal" || role === "diagonal" || role === "launch";
+        // Launch-column cells below the burst are far from the burst; don't treat them as rays.
+        if (rayLike && t >= tHit - 0.02 && r <= rMax + 0.6) {
+            if (rc <= 1.2 && role !== "launch") {
+                if (role === "cardinal") o = Math.max(o, pulse(t, tHit + 0.08, 0.05, 0.12));
+                if (role === "diagonal") o = Math.max(o, pulse(t, tHit + 0.15, 0.05, 0.12));
+                o = Math.max(o, pulse(t, tHit + 0.22, 0.04, 0.1));
+            }
+            const u = rMax <= 1 ? 0 : Math.min(1, Math.max(0, (r - 1) / Math.max(1e-6, rMax - 1)));
+            const peak = tHit + 0.08 + 0.28 * u;
+            const decay = 0.16 + 0.08 * u;
+            o = Math.max(o, pulse(t, peak, 0.06, decay));
+        }
+        // Crackle: short, irregular twinkles around and after the burst as it fades.
+        if ((role === "sparkle" || role === "cardinal" || role === "diagonal") && t >= tHit + 0.06 && r > 0.9) {
+            for (let k = 0; k < 3; k++) {
+                const h = (n: number) => hash(seed + 19 * n, gx, gy);
+                const peak = tHit + 0.10 + h(k) * 0.52;
+                const amp = role === "sparkle" ? 0.55 + 0.45 * h(k + 3) : 0.35 + 0.35 * h(k + 3);
+                const decay = 0.045 + 0.07 * h(k + 7);
+                o = Math.max(o, pulse(t, peak, 0.015, decay) * amp);
+            }
+        }
         return Math.min(1, o);
     };
     const n = 80;

@@ -165,10 +165,13 @@ export function pacmanDots(cfg: Config, easing: Easing): SpecialDot[] {
 }
 
 /**
- * Pond ripple: a drop falls down the centre column, hits, then 2–3 circular rings
- * expand with a soft trailing falloff, fade at the edge, pause, and loop.
+ * Pond ripple: a drop falls down the centre column, hits, then 2–3 true
+ * Euclidean circles expand with a soft anti-aliased band, fade before they
+ * flatten against the square grid, pause, and loop. `rMax` is the inscribed
+ * radius (min of the half-axes), not the corner distance.
  */
 export function pondStops(r: number, rMax: number, dropY: number | null, cy: number, easing: Easing): Stop[] {
+    const rLim = Math.max(1, rMax - 0.4);
     const oAt = (t: number) => {
         let o = 0;
         if (dropY != null && t < 0.18) {
@@ -177,16 +180,16 @@ export function pondStops(r: number, rMax: number, dropY: number | null, cy: num
         }
         if (r < 0.7) o = Math.max(o, pulse(t, 0.18, 0.035, 0.11));
         const starts = [0.2, 0.38, 0.56];
-        const travel = 0.38;
+        const travel = 0.34;
         for (const t0 of starts) {
             const u = (t - t0) / travel;
-            if (u <= 0 || u >= 1.2) continue;
-            const R = u * (rMax + 0.7);
-            const dist = r - R;
-            const front = 0.75;
-            const tail = 1.45;
-            const w = dist >= 0 ? Math.max(0, 1 - dist / front) : Math.max(0, 1 - (-dist) / tail);
-            const fade = 1 - 0.4 * Math.min(1, R / Math.max(1e-6, rMax));
+            if (u <= 0 || u >= 1.12) continue;
+            const R = u * rLim;
+            const dist = Math.abs(r - R);
+            // ~2-cell Euclidean band so mid-side and diagonal cells share the ring.
+            const half = 1.2;
+            const w = dist >= half ? 0 : (1 - dist / half) * (1 - dist / half);
+            const fade = 1 - 0.2 * Math.min(1, R / Math.max(1e-6, rLim));
             o = Math.max(o, w * fade);
         }
         if (t >= 0.88) return 0;

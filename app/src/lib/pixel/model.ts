@@ -241,8 +241,9 @@ export function buildModel(cfg: Config): Model {
     };
 
     const fwMx = (cols - 1) / 2;
-    const fwMy = (rows - 1) / 2;
-    const fwRMax = litCells.reduce((m, c) => Math.max(m, Math.hypot(c.gx - fwMx, c.gy - fwMy)), 0);
+    // Tall fireworks (launch from the bottom) burst in the upper half so the rocket has room.
+    const fwMy = rows > cols + 1 ? Math.round((rows - 1) * 0.36) : (rows - 1) / 2;
+    const fwRMax = Math.max(0.5, Math.min(fwMx, fwMy, cols - 1 - fwMx) - 0.2);
 
     const lit: Dot[] = litCells.map((c, i) => {
         const d: Dot = { x: c.x, y: c.y, p: round(((phases[i] % 1) + 1) % 1, 3), m: 1 };
@@ -331,27 +332,44 @@ export function buildModel(cfg: Config): Model {
             const ax = Math.abs(dx);
             const ay = Math.abs(dy);
             const rc = Math.max(ax, ay);
-            const role = r < 0.85 ? "center" : Math.min(ax, ay) <= 0.51 ? "cardinal" : "diagonal";
-            const key = `fw|${role}|${r.toFixed(3)}`;
-            let fi = curveKeys.get(key);
-            if (fi == null) {
-                fi = curves.length;
-                curveKeys.set(key, fi);
-                curves.push(fireworksStops(r, fwRMax, rc, role, cfg.easing));
+            const onLaunch = Math.abs(dx) < 0.51 && c.gy > fwMy;
+            const onCardinal = Math.min(ax, ay) <= 0.51;
+            const onDiagonal = Math.abs(ax - ay) <= 0.51;
+            const isSparkle = r >= 1.1 && r <= fwRMax + 0.9 && !onLaunch && !onCardinal && !onDiagonal
+                && hash(cfg.seed + 41, c.gx, c.gy) > 0.34;
+            const role = r < 0.85 ? "center" : onLaunch ? "launch" : onCardinal ? "cardinal" : onDiagonal ? "diagonal" : isSparkle ? "sparkle" : null;
+            const opts = { gx: c.gx, gy: c.gy, burstX: fwMx, burstY: fwMy, bottomY: rows - 1, seed: cfg.seed };
+            if (role) {
+                const key = `fw|${role}|${r.toFixed(3)}|${c.gx}|${c.gy}`;
+                let fi = curveKeys.get(key);
+                if (fi == null) {
+                    fi = curves.length;
+                    curveKeys.set(key, fi);
+                    curves.push(fireworksStops(r, fwRMax, rc, role, cfg.easing, opts));
+                }
+                d.ci = fi;
+            } else {
+                let zi = curveKeys.get("fw|zero");
+                if (zi == null) {
+                    zi = curves.length;
+                    curveKeys.set("fw|zero", zi);
+                    curves.push([{ t: 0, o: 0 }, { t: 1, o: 0 }]);
+                }
+                d.ci = zi;
             }
-            d.ci = fi;
         }
         if (cfg.rhythm === "pond") {
             const mx = (cols - 1) / 2;
             const my = (rows - 1) / 2;
             const r = Math.hypot(c.gx - mx, c.gy - my);
+            const rInscribed = Math.min(mx, my);
             const onDrop = Math.abs(c.gx - mx) < 0.51 && c.gy <= my + 0.51;
             const key = `pond|${r.toFixed(3)}|${onDrop ? c.gy : ""}`;
             let fi = curveKeys.get(key);
             if (fi == null) {
                 fi = curves.length;
                 curveKeys.set(key, fi);
-                curves.push(pondStops(r, fwRMax || Math.max(mx, my), onDrop ? c.gy : null, my, cfg.easing));
+                curves.push(pondStops(r, rInscribed, onDrop ? c.gy : null, my, cfg.easing));
             }
             d.ci = fi;
             d.p = 0;

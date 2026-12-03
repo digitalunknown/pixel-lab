@@ -154,9 +154,9 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("monitor", "Monitor", "ecg", "scan", { direction: "right", duration: 1.5, stagger: 1, glow: 0.6 }),
     L("dna", "DNA", "helix", "wave", { direction: "down", duration: 2, stagger: 1 }),
     L("triangle", "Triangle", "triangle", "scan", { direction: "cw", duration: 1.6, stagger: 1 }),
-    L("fireworks", "Fireworks", "fireworks", "fireworks", { glow: 0.8 }),
+    L("fireworks", "Fireworks", "fireworks", "fireworks", { glow: 0.8, duration: 2.4, cols: 11, rows: 15 }),
     L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true, cols: 9, rows: 9, dotShape: "round" }),
-    L("pond", "Ripple", "pond", "pond", { glow: 0.7, duration: 2.4 }),
+    L("pond", "Ripple", "pond", "pond", { glow: 0.7, duration: 2.8, cols: 17, rows: 17, floor: 0 }),
     L("aventador", "Aventador", "aventador", "taillight", { glow: 0.85, duration: 2, stagger: 0.28, direction: "right", showOff: true, floor: 0.12, dotShape: "rounded" }),
     L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded", cols: 9, rows: 9 }),
     L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", cols: 9, rows: 9, ...ROCKET_COLOR_STATE }),
@@ -165,7 +165,7 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("clock", "Local time", "clock", "clock", { glow: 1, duration: 2, easing: "steps", showOff: true, cols: 29, rows: 7, colors: ["#c8f000"], colorOff: "#222818", dotShape: "square", stagger: 0, floor: 0 }),
     L("weather", "Weather", "weather", "weather", { glow: 1, duration: 9, showOff: false, cols: 15, rows: 15, colors: ["#ffd000"], colorOff: "#1a1e24", dotShape: "round" }),
     L("plasma", "Plasma", "plasma", "plasma", { glow: 1, duration: 2.4, showOff: false, floor: 0, cols: 15, rows: 15, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid", dotShape: "round" }),
-    L("lava", "Lava lamp", "lava", "lava", { glow: 1, duration: 5, showOff: false, cols: 11, rows: 19, colors: ["#ff4a12"], colorOff: "#1a0808", dotShape: "round" }),
+    L("lava", "Lava lamp", "lava", "lava", { glow: 1, duration: 5, showOff: false, floor: 0, cols: 9, rows: 9, colors: ["#ff4a12"], colorOff: "#1a0808", dotShape: "round" }),
     L("globe", "Earth", "globe", "globe", { glow: 0.7, duration: 8, stagger: 0, direction: "right", floor: 0, easing: "linear", dotShape: "round", cols: 17, rows: 17, ...EARTH_COLOR_STATE }),
 ];
 

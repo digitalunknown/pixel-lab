@@ -330,72 +330,48 @@ export const LAVA_GLASS = "#3a1020";
 export const LAVA_BLOB = "#ff4a12";
 export const LAVA_HOT = "#ffb000";
 export const LAVA_CORE = "#fff1a0";
-
-function lampOutline(gx: number, gy: number, cols: number, rows: number): boolean {
-    const cx = (cols - 1) / 2;
-    const top = 1;
-    const bot = rows - 2;
-    // Waisted vase: wider at bottom and top cap, narrower at the neck.
-    const u = (gy - top) / Math.max(1, bot - top);
-    const half = (cols * 0.28) + Math.pow(u - 0.15, 2) * cols * 0.22 + (u > 0.75 ? (u - 0.75) * cols * 0.2 : 0);
-    const dx = Math.abs(gx - cx);
-    const inBody = gy >= top && gy <= bot && dx <= half + 0.15;
-    const cap = gy <= 1 && dx <= cols * 0.32;
-    const base = gy >= rows - 2 && dx <= cols * 0.38;
-    // only the silhouette edge + cap + base, not a filled vase (blobs live inside)
-    if (cap || base) return true;
-    if (!inBody) return false;
-    return Math.abs(dx - half) <= 0.7 || gy === top || gy === bot;
-}
-
-function insideLamp(gx: number, gy: number, cols: number, rows: number): boolean {
-    const cx = (cols - 1) / 2;
-    const top = 2;
-    const bot = rows - 3;
-    if (gy < top || gy > bot) return false;
-    const u = (gy - 1) / Math.max(1, rows - 3);
-    const half = (cols * 0.26) + Math.pow(u - 0.15, 2) * cols * 0.2 + (u > 0.75 ? (u - 0.75) * cols * 0.18 : 0);
-    return Math.abs(gx - cx) <= half - 0.2;
-}
+export const LAVA_GLOW = "#6a0c08";
 
 export function lavaDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const cx = (cols - 1) / 2;
     const blobs = [
-        { r: 1.7, xAmp: 0.7, speed: 1, phase: 0.05, sizeW: 0.25 },
-        { r: 1.35, xAmp: 0.9, speed: 0.72, phase: 0.45, sizeW: 0.2 },
-        { r: 1.15, xAmp: 0.6, speed: 1.15, phase: 0.78, sizeW: 0.18 },
+        { r: 1.35, xAmp: 0.7, speed: 1, phase: 0.05, sizeW: 0.25 },
+        { r: 1.1, xAmp: 0.85, speed: 0.72, phase: 0.45, sizeW: 0.2 },
+        { r: 0.95, xAmp: 0.55, speed: 1.15, phase: 0.78, sizeW: 0.18 },
     ];
+    const fieldAt = (gx: number, gy: number, t: number) => {
+        let field = 0;
+        const bot = rows - 1.35;
+        const top = 1.35;
+        const span = Math.max(1, bot - top);
+        for (const b of blobs) {
+            const u = ((t * b.speed + b.phase) % 1 + 1) % 1;
+            const trip = u < 0.55 ? u / 0.55 : 1 - (u - 0.55) / 0.45;
+            const y = bot - trip * span;
+            const x = cx + Math.sin((t + b.phase) * TAU) * b.xAmp;
+            const rad = b.r * (0.85 + 0.2 * Math.sin((t + b.phase) * TAU * 2));
+            const d2 = (gx - x) ** 2 + (gy - y) ** 2;
+            field += (rad * rad) / Math.max(0.18, d2);
+        }
+        return field;
+    };
     const out: SpecialDot[] = [];
+    const layers: { fill: string; oAt: (f: number) => number }[] = [
+        // Dim ember halo — lights the scene a few dots out from the hot core.
+        { fill: LAVA_GLOW, oAt: (f) => Math.max(0, Math.min(0.5, (f - 0.22) / 0.55)) },
+        { fill: LAVA_BLOB, oAt: (f) => Math.max(0, Math.min(1, (f - 0.5) / 0.9)) },
+        { fill: LAVA_HOT, oAt: (f) => Math.max(0, Math.min(1, (f - 1.05) / 1.0)) },
+        { fill: LAVA_CORE, oAt: (f) => Math.max(0, Math.min(1, (f - 1.7) / 1.3)) },
+    ];
     for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
-            if (lampOutline(gx, gy, cols, rows)) {
-                out.push({ gx, gy, fill: LAVA_GLASS, overlay: false, p: 0, stops: [{ t: 0, o: 1 }, { t: 1, o: 1 }] });
+            for (const layer of layers) {
+                const oAt = (t: number) => layer.oAt(fieldAt(gx, gy, t));
+                const stops = sampleCurve(oAt, easing, 40);
+                if (!stops.some((s) => s.o > 0.04)) continue;
+                out.push({ gx, gy, fill: layer.fill, overlay: true, p: 0, stops });
             }
-            if (!insideLamp(gx, gy, cols, rows)) continue;
-            const oAt = (t: number) => {
-                let field = 0;
-                const bot = rows - 3;
-                const top = 2;
-                const span = Math.max(1, bot - top);
-                // pooled lava at the base
-                const pool = Math.max(0, 1 - (bot - gy) / 1.8);
-                field += pool * 1.2;
-                for (const b of blobs) {
-                    const u = ((t * b.speed + b.phase) % 1 + 1) % 1;
-                    // rise and fall: 0 at bottom, 1 at top, bounce
-                    const trip = u < 0.55 ? u / 0.55 : 1 - (u - 0.55) / 0.45;
-                    const y = bot - trip * span;
-                    const x = cx + Math.sin((t + b.phase) * TAU) * b.xAmp;
-                    const rad = b.r * (0.85 + 0.2 * Math.sin((t + b.phase) * TAU * 2));
-                    const d2 = (gx - x) ** 2 + (gy - y) ** 2;
-                    field += (rad * rad) / Math.max(0.15, d2);
-                }
-                return Math.max(0, Math.min(1, (field - 0.85) / 1.4));
-            };
-            const heat = 1 - gy / Math.max(1, rows - 1);
-            const fill = heat > 0.7 ? LAVA_CORE : heat > 0.4 ? LAVA_HOT : LAVA_BLOB;
-            out.push({ gx, gy, fill, overlay: true, p: 0, stops: sampleCurve(oAt, easing, 40) });
         }
     }
     return out;
