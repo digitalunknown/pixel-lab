@@ -2,9 +2,17 @@
 - Source: /workspace/pixel-lab/app  (Vite + React + TS + Untitled UI)
 - Tests: /workspace/pixel-lab/tools  (verify.cjs = export round-trip, ui-test.cjs = UI/library/clipboard, sheet.cjs = loader contact sheet). Rebuild lib bundle first: npx esbuild lib-entry.ts --bundle --platform=node --format=cjs --outfile=lib.cjs
 - Screenshots: /workspace/pixel-lab/screenshots
-- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_AR41651vMtpNToVbmH79fpiE68J8)
+- Deployed (static upload of app/dist via Vercel MCP): https://pixel-lab-taupe.vercel.app  (project pixel-lab, prj_MKnW9HgejaOpy9DXl00ttvk4XkT7, team piotrosmenda-gmailcoms-projects, dpl_YYqdWE2cyzxp9iMEHhArQ5iPy86u)
 - Redeploy: npm run build in app/, then create_deployment with $file: refs (max 4 symbolic args per call; inline vercel.json rewrite).
 - GitHub: private repo https://github.com/digitalunknown/pixel-lab (main). Vercel Git is not connected yet (Peter still needs to click Connect on the project Git settings).
+
+## v2.39 — gallery cards, baked size/colour/speed (Peter t317u, t318u, t319u)
+- Gallery is a scrolling grid again, not a carousel. On a phone there is one card per row and you scroll down the list. On desktop it is 2 / 3 / 4 columns from `sm` / `lg` / `xl`. Filter tabs (All / Loaders / Icons / Patterns / More) are unchanged.
+- Cards use a filled `bg-secondary` surface, no outline. The colour picker is gone. Export, Save and Remix in Builder are Untitled UI icon buttons with tooltips and aria-labels. Export still opens the four-format dialog (copy or download). Save and Remix still write the baked config, including grid, colour and speed.
+- Each baked example now has its own tuned grid, colour and timing, in the spirit of dotsengine.dev/examples. Tiny loaders and icons sit on 5×5 or 7×7; most icons stay at 7 or 9 so the 1-cell outlines still read; patterns and some scenes go up to 13–21 where the motif fills the tile. Colours are a small signal set (electric blue, acid lime, safety yellow, red, white) — the UI chrome stays monochrome. Pac-Man, US Flag, Flame and Rocket keep their locked 9×9 palettes and timing. Squares, Rings and Fireworks were tried larger and put back to 9 or 11 because the motif shrank into a sparse field. A contact sheet of all 70, labelled with grid / duration / colour, is at review/v239/contact-sheet.png.
+- Chrome: still PNG thumbs, a shared animation loop, IntersectionObserver, a cap of 8 live cards, pause when off-screen or the tab is hidden, card bitmaps at 160px (or up to 260px on a tall one-column phone card, where only one or two are live) and 1× DPR. No SVG filters in the UI. Idle TaskDuration at 1440×900 DPR 2 over 3s is 734ms unthrottled / 2656ms at 4× CPU (v2.38 was 615ms / 2150ms). Frames stay at 60fps unthrottled and 58.8fps at 4×. The bump is mostly denser 13–21 grids in the baked examples, not more live canvases.
+- Tests: tools/ui-test-v239.cjs. Shots: /workspace/pixel-lab/review/v239/desktop-gallery.png, mobile-gallery.png, contact-sheet.png. Profile: review/v239/profile-v239-local.json.
+- Deployed dpl_YYqdWE2cyzxp9iMEHhArQ5iPy86u (production) -> https://pixel-lab-taupe.vercel.app  assets index-DEtD2gUY.js / index-BdAAV6ja.css / preview-worker-CCMrczDY.js
 
 ## v2.38 — baked Gallery + separate Builder (Peter t316u)
 - Pixel Lab now opens on a Gallery of finished examples, with a separate Builder for customizing. Inspired by dotsengine.dev/examples, and by Peter's answers: browse cards one by one instead of sending a preset to a central preview; examples are baked (customizing them in place mostly broke them); the builder is its own view.

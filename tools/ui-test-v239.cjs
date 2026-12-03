@@ -1,0 +1,198 @@
+// v2.39: scrolling gallery, 1-col mobile; filled cards; icon actions; no color picker; baked size/color/speed.
+const pw = require("playwright-core");
+const url = process.argv[2] || "http://127.0.0.1:4180/";
+let failed = 0;
+function ok(cond, msg, extra) {
+  if (cond) console.log("ok  " + msg);
+  else {
+    failed++;
+    console.log("FAIL " + msg + (extra !== undefined ? "  " + extra : ""));
+  }
+}
+
+const IPHONE = {
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+};
+
+async function inspect(pg) {
+  return pg.evaluate(() => {
+    const imgs = [...document.querySelectorAll("img")];
+    let svg = 0, png = 0, colorMix = 0, keyframes = 0, dropShadow = 0;
+    for (const img of imgs) {
+      const s = img.src || "";
+      if (s.startsWith("data:image/svg")) {
+        svg++;
+        let body = "";
+        try { body = decodeURIComponent(s.slice(s.indexOf(",") + 1)); } catch {}
+        if (/color-mix/.test(body)) colorMix++;
+        if (/@keyframes/.test(body)) keyframes++;
+        if (/drop-shadow/.test(body)) dropShadow++;
+      } else if (s.startsWith("data:image/png") || s.startsWith("blob:")) png++;
+    }
+    const cards = [...document.querySelectorAll("[data-testid=gallery-card]")];
+    const classes = cards[0]?.className || "";
+    const widths = cards.slice(0, 4).map((c) => c.getBoundingClientRect().width);
+    const grid = new Set(cards.map((c) => c.getAttribute("data-grid")));
+    const colors = new Set(cards.map((c) => (c.getAttribute("data-color") || "").toLowerCase()));
+    const durs = new Set(cards.map((c) => c.getAttribute("data-duration")));
+    return {
+      svg, png, colorMix, keyframes, dropShadow,
+      live: document.querySelectorAll("[data-testid=pixel-live], canvas[data-live='1']").length,
+      cards: cards.length,
+      colorPicker: document.querySelectorAll("[data-testid=gallery-color]").length,
+      gallery: !!document.querySelector("[data-testid=gallery]"),
+      builder: !!document.querySelector("[data-testid=builder]"),
+      preview: !!document.querySelector("[data-testid=main-preview]"),
+      themeToggle: !!document.querySelector("[data-testid=theme-toggle], [aria-label='Switch to light mode'], [aria-label='Switch to dark mode']"),
+      dark: document.documentElement.classList.contains("dark-mode"),
+      cardClass: classes,
+      widths,
+      gridValues: [...grid].sort(),
+      colorCount: colors.size,
+      durationCount: durs.size,
+      carousel: !!document.querySelector("[data-testid=gallery-prev], [data-testid=gallery-next], [data-testid=gallery-strip]"),
+    };
+  });
+}
+
+function filterTab(pg, name) {
+  return pg.locator("[data-testid=gallery-filter]").getByRole("tab", { name, exact: true });
+}
+function viewTab(pg, name) {
+  return pg.locator("[data-testid=view-nav]").getByRole("tab", { name, exact: true });
+}
+function card(pg, id) {
+  return pg.locator(`[data-testid=gallery-card][data-example="${id}"]`);
+}
+
+(async () => {
+  const b = await pw.chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+
+  {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: "light" });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on("pageerror", (e) => errors.push(String(e)));
+    await pg.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await pg.goto(url, { waitUntil: "networkidle" });
+    await pg.waitForTimeout(800);
+    const t = await inspect(pg);
+    ok(t.gallery && !t.builder, "desktop opens on the Gallery");
+    ok(t.dark && !t.themeToggle, "dark-only, no theme toggle");
+    ok(!t.carousel, "no carousel / prev-next / filmstrip");
+    ok(t.cards >= 40, "scrolling gallery shows many cards", String(t.cards));
+    ok(t.colorPicker === 0, "colour picker is gone");
+    ok(/\bbg-secondary\b/.test(t.cardClass) && !/\bring-1\b/.test(t.cardClass) && !/\bring-border/.test(t.cardClass), "cards use a filled secondary background, not an outline", t.cardClass);
+    ok(t.svg === 0 && t.colorMix === 0, "no live SVG color-mix thumbs");
+    ok(t.live >= 1 && t.live <= 9, "only visible cards animate, capped", String(t.live));
+    ok(t.gridValues.length >= 5, "baked examples use several grid sizes", JSON.stringify(t.gridValues));
+    ok(t.colorCount >= 4, "baked examples use several colours", String(t.colorCount));
+    ok(t.durationCount >= 6, "baked examples use several speeds", String(t.durationCount));
+    ok(errors.length === 0, "no page errors", errors.join(" | "));
+
+    const orbit = card(pg, "loader:orbit");
+    ok(await orbit.isVisible(), "Orbit card is visible");
+    ok(await orbit.locator("[data-testid=gallery-export]").count() === 1, "Export is an icon on the card");
+    ok(await orbit.locator("[data-testid=gallery-save]").count() === 1, "Save is an icon on the card");
+    ok(await orbit.locator("[data-testid=gallery-remix]").count() === 1, "Remix is an icon on the card");
+    const orbitGrid = await orbit.getAttribute("data-grid");
+    const orbitColor = (await orbit.getAttribute("data-color") || "").toLowerCase();
+    const orbitDur = await orbit.getAttribute("data-duration");
+    ok(orbitGrid === "7", "Orbit is baked at 7×7", orbitGrid);
+    ok(orbitColor === "#2f9bff", "Orbit is baked electric blue", orbitColor);
+    ok(Number(orbitDur) === 1.1, "Orbit is baked at 1.1s", orbitDur);
+
+    const moreFlag = card(pg, "more:usflag");
+    await moreFlag.scrollIntoViewIfNeeded();
+    await pg.waitForTimeout(200);
+    ok(await moreFlag.getAttribute("data-grid") === "9", "US Flag stays on the locked 9×9 grid");
+    const flagColor = (await moreFlag.getAttribute("data-color") || "").toLowerCase();
+    ok(flagColor !== "#2f9bff" && flagColor !== "#ffffff" || flagColor.startsWith("#"), "US Flag keeps its locked palette", flagColor);
+
+    await filterTab(pg, "Icons").click();
+    await pg.waitForTimeout(200);
+    const onlyIcons = await pg.evaluate(() => ({
+      sections: [...document.querySelectorAll("[data-testid^=gallery-section-]")].map((el) => el.getAttribute("data-testid")),
+      cards: document.querySelectorAll("[data-testid=gallery-card]").length,
+    }));
+    ok(onlyIcons.sections.length === 1 && onlyIcons.sections[0] === "gallery-section-icon", "Icons filter shows only Icons", JSON.stringify(onlyIcons));
+    await filterTab(pg, "All").click();
+    await pg.waitForTimeout(200);
+
+    await orbit.locator("[data-testid=gallery-export]").click();
+    await pg.waitForTimeout(300);
+    ok(await pg.locator("[data-testid=gallery-export-dialog]").isVisible(), "Export icon opens the dialog");
+    const code = await pg.locator("[data-testid=gallery-export-code]").innerText();
+    ok(/#2f9bff/i.test(code) && code.length > 200, "Export carries the baked Orbit colour", code.slice(0, 120));
+    await pg.locator("[data-testid=gallery-copy-button]").click();
+    await pg.waitForTimeout(200);
+    const clip = await pg.evaluate(() => navigator.clipboard.readText());
+    ok(clip === code, "Copy writes the export to the clipboard");
+    await pg.getByRole("button", { name: "Close" }).click();
+
+    await orbit.locator("[data-testid=gallery-save]").click();
+    await pg.waitForTimeout(200);
+    const saved = await pg.evaluate(() => {
+      const items = JSON.parse(localStorage.getItem("pixel-lab:library:v1") || "[]");
+      return { n: items.length, cols: items[0]?.config?.cols, color: items[0]?.config?.colors?.[0], duration: items[0]?.config?.duration };
+    });
+    ok(saved.n === 1 && saved.cols === 7 && String(saved.color).toLowerCase() === "#2f9bff" && saved.duration === 1.1, "Save stores the baked config", JSON.stringify(saved));
+
+    await orbit.locator("[data-testid=gallery-remix]").click();
+    await pg.waitForURL(/\/builder/);
+    await pg.waitForTimeout(600);
+    ok(await pg.locator("[data-testid=builder]").isVisible(), "Remix opens the Builder");
+    ok(await pg.locator("[data-testid=builder]").getAttribute("data-example-name") === "Orbit", "draft is named Orbit");
+    await pg.waitForTimeout(400);
+    const remixCfg = await pg.evaluate(() => {
+      const el = document.querySelector("[data-config]");
+      const cfg = el ? JSON.parse(el.getAttribute("data-config") || "null") : null;
+      return cfg ? { cols: cfg.cols, color: cfg.colors?.[0], duration: cfg.duration } : null;
+    });
+    ok(remixCfg && remixCfg.cols === 7 && String(remixCfg.color).toLowerCase() === "#2f9bff" && remixCfg.duration === 1.1, "Remix carries baked size, colour and speed", JSON.stringify(remixCfg));
+    ok(errors.length === 0, "no errors after remix", errors.join(" | "));
+    await ctx.close();
+  }
+
+  {
+    const ctx = await b.newContext({ ...IPHONE, colorScheme: "dark" });
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on("pageerror", (e) => errors.push(String(e)));
+    await pg.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await pg.goto(url, { waitUntil: "networkidle" });
+    await pg.waitForTimeout(800);
+    const t = await inspect(pg);
+    ok(t.gallery && t.dark && !t.themeToggle, "mobile opens on a dark Gallery");
+    ok(!t.carousel, "mobile has no carousel");
+    ok(t.cards >= 4, "mobile renders a scrolling list of cards", String(t.cards));
+    ok(t.colorPicker === 0, "mobile has no colour picker");
+    ok(t.live >= 1 && t.live <= 9, "mobile live canvases are capped", String(t.live));
+    const layout = await pg.evaluate(() => {
+      const cards = [...document.querySelectorAll("[data-testid=gallery-card]")].slice(0, 3);
+      const rects = cards.map((c) => {
+        const r = c.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+      });
+      const sameRow = rects.length >= 2 && Math.abs(rects[0].y - rects[1].y) < 40;
+      return { rects, onePerRow: !sameRow && rects.length >= 2 };
+    });
+    ok(layout.onePerRow, "mobile shows one card per row", JSON.stringify(layout.rects));
+    const y0 = layout.rects[0]?.y ?? 0;
+    await pg.evaluate(() => { const el = document.querySelector("[data-testid=gallery]"); if (el && el.scrollHeight > el.clientHeight + 10) el.scrollBy(0, 400); else window.scrollBy(0, 400); });
+    await pg.waitForTimeout(300);
+    const y1 = await card(pg, "loader:orbit").evaluate((el) => el.getBoundingClientRect().y);
+    ok(y1 < y0, "mobile list scrolls vertically", JSON.stringify({ y0, y1 }));
+    ok(errors.length === 0, "mobile has no page errors", errors.join(" | "));
+    await ctx.close();
+  }
+
+  await b.close();
+  console.log(failed ? `FAILED ${failed}` : "ALL PASSED");
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

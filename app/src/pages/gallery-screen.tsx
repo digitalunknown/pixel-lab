@@ -42,7 +42,7 @@ export function GalleryScreen() {
                 {sections.map((s) => (
                     <section key={s.id} data-testid={`gallery-section-${s.id}`} aria-labelledby={`gallery-heading-${s.id}`}>
                         <h2 id={`gallery-heading-${s.id}`} className="mb-4 text-sm font-semibold text-secondary">{s.label}</h2>
-                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
                             {s.items.map((example) => (
                                 <GalleryCard key={example.id} example={example} onSave={onSave} onRemix={onRemix} />
                             ))}
