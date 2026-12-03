@@ -1,22 +1,8 @@
-import type { Config, Easing, Stop } from "./types";
+import type { Config, Easing } from "./types";
 import type { SpecialDot } from "./special";
 import { hash } from "./rand";
 import { GRADIENT_PRESETS } from "./gradients";
-
-const r3 = (n: number) => Math.round(n * 1000) / 1000;
-
-const sampleCurve = (oAt: (t: number) => number, easing: Easing, n = 48): Stop[] => {
-    const stops: Stop[] = [];
-    for (let i = 0; i <= n; i++) {
-        const t = r3(i / n);
-        let o = oAt(t);
-        if (easing === "steps") o = Math.round(o * 3) / 3;
-        stops.push({ t, o: r3(Math.min(1, Math.max(0, o))) });
-    }
-    stops[0] = { t: 0, o: r3(oAt(0)) };
-    stops[stops.length - 1] = { t: 1, o: r3(oAt(1)) };
-    return stops;
-};
+import { darkenHex, haloDots, mixHex, sampleCurve } from "./halo";
 
 export const isWeather = (c: Pick<Config, "art" | "rhythm">) => c.art === "weather" && c.rhythm === "weather";
 export const isPlasma = (c: Pick<Config, "art" | "rhythm">) => c.art === "plasma" && c.rhythm === "plasma";
@@ -137,18 +123,6 @@ export function weatherDots(cfg: Config, easing: Easing): SpecialDot[] {
 /** Builder "Pulse" palette: hot pink core → violet mid → electric blue tips. */
 export const PLASMA_PALETTE = GRADIENT_PRESETS.find((g) => g.id === "pulse")!;
 
-const mixHex = (a: string, b: string, t: number) => {
-    const hx = (c: string): [number, number, number] => {
-        const m = /^#?([0-9a-f]{6})$/i.exec(c.trim());
-        if (!m) return [255, 255, 255];
-        const v = parseInt(m[1], 16);
-        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-    };
-    const A = hx(a), B = hx(b);
-    const M = A.map((v, i) => Math.round(v + (B[i] - v) * t));
-    return "#" + M.map((v) => v.toString(16).padStart(2, "0")).join("");
-};
-
 const plasmaAt = (colors: string[], t: number): string => {
     if (!colors.length) return "#ffffff";
     if (colors.length === 1) return colors[0];
@@ -161,30 +135,23 @@ type Bolt = { t0: number; dur: number; ang: number; seed: number; forks: number 
 type Seg = [number, number, number, number];
 
 const PLASMA_BOLTS: Bolt[] = [
-    { t0: 0.00, dur: 0.22, ang: 0.35, seed: 11, forks: 2 },
-    { t0: 0.08, dur: 0.16, ang: 2.15, seed: 23, forks: 1 },
-    { t0: 0.14, dur: 0.20, ang: 4.05, seed: 37, forks: 2 },
-    { t0: 0.22, dur: 0.13, ang: 5.40, seed: 41, forks: 1 },
-    { t0: 0.28, dur: 0.24, ang: 1.10, seed: 53, forks: 2 },
-    { t0: 0.36, dur: 0.15, ang: 3.30, seed: 67, forks: 1 },
-    { t0: 0.42, dur: 0.18, ang: 5.90, seed: 71, forks: 2 },
-    { t0: 0.51, dur: 0.21, ang: 2.70, seed: 83, forks: 1 },
-    { t0: 0.58, dur: 0.14, ang: 0.80, seed: 97, forks: 1 },
-    { t0: 0.64, dur: 0.23, ang: 4.60, seed: 13, forks: 2 },
-    { t0: 0.73, dur: 0.17, ang: 1.85, seed: 29, forks: 1 },
-    { t0: 0.79, dur: 0.19, ang: 3.85, seed: 47, forks: 2 },
-    { t0: 0.86, dur: 0.15, ang: 0.10, seed: 59, forks: 1 },
-    { t0: 0.92, dur: 0.22, ang: 2.40, seed: 73, forks: 2 },
+    { t0: 0.00, dur: 0.20, ang: 0.40, seed: 11, forks: 0 },
+    { t0: 0.08, dur: 0.18, ang: 3.55, seed: 23, forks: 1 },
+    { t0: 0.20, dur: 0.20, ang: 1.85, seed: 37, forks: 0 },
+    { t0: 0.30, dur: 0.18, ang: 5.00, seed: 41, forks: 1 },
+    { t0: 0.42, dur: 0.20, ang: 0.95, seed: 53, forks: 0 },
+    { t0: 0.52, dur: 0.18, ang: 4.20, seed: 67, forks: 1 },
+    { t0: 0.64, dur: 0.20, ang: 2.50, seed: 71, forks: 0 },
+    { t0: 0.74, dur: 0.18, ang: 5.80, seed: 83, forks: 1 },
+    { t0: 0.86, dur: 0.20, ang: 1.30, seed: 97, forks: 0 },
 ];
 
 const PLASMA_ARCS: Bolt[] = [
-    { t0: 0.05, dur: 0.07, ang: 1.45, seed: 101, forks: 0 },
-    { t0: 0.19, dur: 0.06, ang: 3.05, seed: 103, forks: 0 },
-    { t0: 0.33, dur: 0.08, ang: 5.15, seed: 107, forks: 0 },
-    { t0: 0.47, dur: 0.06, ang: 0.55, seed: 109, forks: 0 },
-    { t0: 0.61, dur: 0.07, ang: 2.95, seed: 113, forks: 0 },
-    { t0: 0.77, dur: 0.06, ang: 4.85, seed: 127, forks: 0 },
-    { t0: 0.89, dur: 0.08, ang: 1.05, seed: 131, forks: 0 },
+    { t0: 0.07, dur: 0.07, ang: 1.50, seed: 101, forks: 0 },
+    { t0: 0.27, dur: 0.06, ang: 3.10, seed: 103, forks: 0 },
+    { t0: 0.49, dur: 0.07, ang: 5.20, seed: 107, forks: 0 },
+    { t0: 0.71, dur: 0.06, ang: 0.60, seed: 109, forks: 0 },
+    { t0: 0.91, dur: 0.07, ang: 4.70, seed: 113, forks: 0 },
 ];
 
 function distSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
@@ -222,17 +189,18 @@ function clampInOrb(cx: number, cy: number, R: number, x: number, y: number): [n
 }
 
 function boltSegments(cx: number, cy: number, R: number, ang: number, seed: number, t: number, forks: number, short: boolean): Seg[] {
-    const hop = Math.floor(t * 14 + seed * 3);
-    const endAng = ang + (hash(hop, seed, 1) - 0.5) * (short ? 0.55 : 1.05);
-    const endR = R * (short ? 0.72 + 0.2 * hash(hop, seed, 2) : 0.88 + 0.12 * hash(hop, seed, 2));
-    const startR = R * (short ? 0.42 : 0.12);
+    // Tuned so a 9×9 orb keeps 1-dot-wide jagged bolts instead of branching blobs.
+    const hop = Math.floor(t * 10 + seed * 3);
+    const endAng = ang + (hash(hop, seed, 1) - 0.5) * (short ? 0.45 : 0.7);
+    const endR = R * (short ? 0.68 + 0.18 * hash(hop, seed, 2) : 0.9 + 0.1 * hash(hop, seed, 2));
+    const startR = R * (short ? 0.4 : 0.26);
     let sx = cx + Math.cos(ang) * startR;
     let sy = cy + Math.sin(ang) * startR;
     let ex = cx + Math.cos(endAng) * endR;
     let ey = cy + Math.sin(endAng) * endR;
     [sx, sy] = clampInOrb(cx, cy, R, sx, sy);
     [ex, ey] = clampInOrb(cx, cy, R, ex, ey);
-    const nMid = short ? 1 : 3;
+    const nMid = 1;
     const pts: [number, number][] = [[sx, sy]];
     for (let i = 1; i <= nMid; i++) {
         const u = i / (nMid + 1);
@@ -240,7 +208,7 @@ function boltSegments(cx: number, cy: number, R: number, ang: number, seed: numb
         let y = sy + (ey - sy) * u;
         const px = -(ey - sy), py = ex - sx;
         const plen = Math.hypot(px, py) || 1;
-        const amp = R * (short ? 0.14 : 0.28) * (0.45 + 0.55 * Math.sin(u * Math.PI));
+        const amp = R * (short ? 0.08 : 0.12) * (0.45 + 0.55 * Math.sin(u * Math.PI));
         const jag = (hash(hop, seed, 10 + i) - 0.5) * 2 * amp;
         x += (px / plen) * jag;
         y += (py / plen) * jag;
@@ -254,75 +222,81 @@ function boltSegments(cx: number, cy: number, R: number, ang: number, seed: numb
         const srcI = Math.min(1 + (f % Math.max(1, pts.length - 2)), pts.length - 2);
         const [fx, fy] = pts[srcI];
         const forkAng = endAng + (f % 2 === 0 ? 1 : -1) * (0.55 + 0.5 * hash(hop, seed, 20 + f));
-        const forkLen = R * (0.32 + 0.28 * hash(hop, seed, 30 + f));
+        const forkLen = R * (0.18 + 0.14 * hash(hop, seed, 30 + f));
         let [tex, tey] = clampInOrb(cx, cy, R, fx + Math.cos(forkAng) * forkLen, fy + Math.sin(forkAng) * forkLen);
-        let mx = (fx + tex) / 2, my = (fy + tey) / 2;
-        const fpx = -(tey - fy), fpy = tex - fx;
-        const fl = Math.hypot(fpx, fpy) || 1;
-        const fj = (hash(hop, seed, 40 + f) - 0.5) * R * 0.2;
-        [mx, my] = clampInOrb(cx, cy, R * 0.98, mx + (fpx / fl) * fj, my + (fpy / fl) * fj);
-        segs.push([fx, fy, mx, my], [mx, my, tex, tey]);
+        segs.push([fx, fy, tex, tey]);
     }
     return segs;
 }
 
-function lineOcc(gx: number, gy: number, segs: Seg[], R: number, r: number, env: number, fat: number): number {
-    if (env < 0.04 || !segs.length) return 0;
+function boltDist(gx: number, gy: number, segs: Seg[]): number {
     let dmin = 9;
     for (const s of segs) dmin = Math.min(dmin, distSeg(gx, gy, s[0], s[1], s[2], s[3]));
-    // Keep tendrils nearly full-bright all the way to the tip; only the very
-    // edge of the stroke falls off, and even that stays well above a dim smear.
-    const width = fat * (0.74 - 0.06 * Math.min(1, r / Math.max(0.001, R)));
-    const spine = Math.max(0, 1 - dmin / Math.max(0.22, width));
-    if (spine <= 0 || env <= 0.04) return 0;
-    const held = 0.88 + 0.12 * env;
-    return (0.9 + 0.1 * spine) * held;
+    return dmin;
 }
 
 /**
- * Crackling plasma orb: a bright core, jagged branching tendrils whose tips jump,
- * short-lived arcs, and a faint glass rim. Colour follows the baked Pulse gradient
- * from the core (pink) out to the tip (electric blue).
+ * Crackling plasma orb on a compact grid: a bright Pulse core, a few flickering
+ * 1-dot bolts reaching outward, and a dimmer Pulse halo a cell or two around
+ * the hot cores so the orb lights the scene without thickening the lightning.
  */
 export function plasmaDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const pal = cfg.colors?.length ? cfg.colors : PLASMA_PALETTE.colors;
     const cx = (cols - 1) / 2, cy = (rows - 1) / 2;
     const R = Math.min(cx, cy) - 0.05;
-    const out: SpecialDot[] = [];
-    for (let gy = 0; gy < rows; gy++) {
-        for (let gx = 0; gx < cols; gx++) {
-            const dx = gx - cx, dy = gy - cy;
-            const r = Math.hypot(dx, dy);
-            if (r > R + 0.35) continue;
-            const oAt = (t: number) => {
-                let o = 0;
-                const coreR = R * 0.26;
-                if (r <= coreR) {
-                    const fall = 1 - r / coreR;
-                    const pulse = 0.92 + 0.08 * Math.sin(t * TAU * 2.2);
-                    o = Math.max(o, (0.9 + 0.1 * fall) * pulse);
-                }
-                // Thinner, modestly brighter glass — visible, but always under the bolts.
-                if (Math.abs(r - R) <= 0.4 && r <= R + 0.12) o = Math.max(o, 0.45);
-                for (const b of PLASMA_BOLTS) {
-                    const env = boltEnvelope(t, b.t0, b.dur, b.seed);
-                    if (env < 0.04) continue;
-                    o = Math.max(o, lineOcc(gx, gy, boltSegments(cx, cy, R, b.ang, b.seed, t, b.forks, false), R, r, env, 1));
-                }
-                for (const a of PLASMA_ARCS) {
-                    const env = boltEnvelope(t, a.t0, a.dur, a.seed);
-                    if (env < 0.04) continue;
-                    o = Math.max(o, lineOcc(gx, gy, boltSegments(cx, cy, R, a.ang, a.seed, t, 0, true), R, r, env, 0.95));
-                }
-                return Math.min(1, o);
-            };
-            // Pulse from core (pink) to tip (electric blue). Occupancy, not a shorter map, keeps tips bright.
-            const fill = plasmaAt(pal, Math.min(1, r / Math.max(0.001, R)));
-            out.push({ gx, gy, fill, overlay: true, p: 0, stops: sampleCurve(oAt, easing, 48) });
+    const colorAt = (gx: number, gy: number) =>
+        plasmaAt(pal, Math.min(1, Math.hypot(gx - cx, gy - cy) / Math.max(0.001, R)));
+
+    const heatAt = (gx: number, gy: number, t: number, mode: "tight" | "wide" | "core") => {
+        const r = Math.hypot(gx - cx, gy - cy);
+        // Keep the orb circular — no glass ring, and no halo leaking into the corners.
+        if (r > R + 0.25) return 0;
+        const pulse = 0.92 + 0.08 * Math.sin(t * TAU * 2.2);
+        let o = 0;
+        if (mode === "core") {
+            const coreR = 0.8;
+            if (r <= coreR) o = (0.9 + 0.1 * (1 - r / coreR)) * pulse;
+            return Math.min(1, o);
         }
-    }
-    return out.filter((d) => d.stops.some((s) => s.o > 0.05));
+        if (mode === "tight") {
+            const coreR = 1.2;
+            if (r <= coreR) o = Math.max(o, (0.88 + 0.12 * (1 - r / coreR)) * pulse);
+        } else {
+            const haloR = 2.55;
+            if (r <= haloR) o = Math.max(o, 0.9 * pulse * Math.pow(Math.max(0, 1 - r / haloR), 1.35));
+        }
+        const half = mode === "tight" ? 0.38 : 1.35;
+        const visit = (b: Bolt, short: boolean) => {
+            const env = boltEnvelope(t, b.t0, b.dur, b.seed);
+            if (env < 0.04) return;
+            const dmin = boltDist(gx, gy, boltSegments(cx, cy, R, b.ang, b.seed, t, short ? 0 : b.forks, short));
+            const w = Math.max(0, 1 - dmin / half);
+            if (w <= 0) return;
+            if (mode === "tight") o = Math.max(o, (0.9 + 0.1 * w) * (0.88 + 0.12 * env));
+            else o = Math.max(o, env * w * w);
+        };
+        for (const b of PLASMA_BOLTS) visit(b, false);
+        for (const a of PLASMA_ARCS) visit(a, true);
+        return Math.min(1, o);
+    };
+
+    const coreFill = mixHex(pal[0] ?? "#f92edc", "#ffffff", 0.28);
+    return haloDots(
+        cols,
+        rows,
+        easing,
+        (gx, gy, t) => heatAt(gx, gy, t, "wide"),
+        [
+            // Dimmer, darker Pulse shade a cell or two out from the core and bolts.
+            { fill: (gx, gy) => darkenHex(colorAt(gx, gy), 0.62), oAt: (f) => Math.max(0, Math.min(0.34, (f - 0.1) / 0.75)) },
+            // Tight, nearly full-bright Pulse spine and core — this is the lightning.
+            { fill: (gx, gy) => colorAt(gx, gy), fieldAt: (gx, gy, t) => heatAt(gx, gy, t, "tight"), oAt: (f) => f },
+            // Tiny hotter highlight on the very centre.
+            { fill: coreFill, fieldAt: (gx, gy, t) => heatAt(gx, gy, t, "core"), oAt: (f) => f },
+        ],
+        { samples: 48, minOcc: 0.05 },
+    );
 }
 
 // ---------- Lava lamp ----------
@@ -356,25 +330,12 @@ export function lavaDots(cfg: Config, easing: Easing): SpecialDot[] {
         }
         return field;
     };
-    const out: SpecialDot[] = [];
-    const layers: { fill: string; oAt: (f: number) => number }[] = [
-        // Dim ember halo — lights the scene a few dots out from the hot core.
+    return haloDots(cols, rows, easing, fieldAt, [
         { fill: LAVA_GLOW, oAt: (f) => Math.max(0, Math.min(0.5, (f - 0.22) / 0.55)) },
         { fill: LAVA_BLOB, oAt: (f) => Math.max(0, Math.min(1, (f - 0.5) / 0.9)) },
         { fill: LAVA_HOT, oAt: (f) => Math.max(0, Math.min(1, (f - 1.05) / 1.0)) },
         { fill: LAVA_CORE, oAt: (f) => Math.max(0, Math.min(1, (f - 1.7) / 1.3)) },
-    ];
-    for (let gy = 0; gy < rows; gy++) {
-        for (let gx = 0; gx < cols; gx++) {
-            for (const layer of layers) {
-                const oAt = (t: number) => layer.oAt(fieldAt(gx, gy, t));
-                const stops = sampleCurve(oAt, easing, 40);
-                if (!stops.some((s) => s.o > 0.04)) continue;
-                out.push({ gx, gy, fill: layer.fill, overlay: true, p: 0, stops });
-            }
-        }
-    }
-    return out;
+    ], { samples: 40, minOcc: 0.04 });
 }
 
 // ---------- AI thinking: 3 pulsing dots on a small 7×5 ----------

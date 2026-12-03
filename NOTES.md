@@ -10,6 +10,21 @@
 
 
 
+## v2.50 — 9×9 Plasma orb with shared hot-core falloff (Peter t342u)
+- Plasma is rebaked at **9×9**, the same size as Lava (and Rocket, Pac-Man, Flame). It is redrawn as a compact crackling orb: a bright Pulse core, a few flickering 1-dot bolts that reach outward (pink near the core, violet mid-bolt, electric blue tips), and no glass ring — on 9×9 the ring would have competed with the lightning. Duration 2.4s, glow 1, floor 0, `showOff` false, Pulse palette and off colour `#3a2458` are unchanged. Export, Save and Remix carry 9×9 and Pulse.
+- The Lava-style lighting is in: dimmer, darker Pulse shades radiate a cell or two around the core and along the bolts so the orb lights the scene. The bright layer is tightly thresholded so the halo does not thicken the bolts into blobs.
+- The falloff is a shared helper, `app/src/lib/pixel/halo.ts` (`haloDots`). Lava now uses it with the same four colour layers as v2.49, so the lava look is unchanged. Other examples are not changed in this round.
+- Other candidates that would benefit most from the same helper (not changed):
+  - **Flame** — a darker orange/red falloff around the teardrop and flickering tip would make the fire light its neighbours.
+  - **Fireworks** — a dimmer yellow halo around the burst and crackle sparkles would sell the explosion lighting the sky.
+  - **Heartbeat** — a darker red glow at the peak of each beat would make the heart feel like it is pulsing light, not just occupancy.
+  - **Sun** (the 9×9 icon) — a dimmer gold corona around the disk and rays is the most literal "lights the scene" case.
+  - **Earth** — a soft falloff along the sunlit terminator (and maybe a thinner atmosphere) would stop the dayside from cutting off so sharply.
+  - **Weather** — the sun chapter would gain the same corona; rain and snow could keep a cooler, fainter halo so the three weathers stay distinct.
+- Tests: tools/ui-test-v250.cjs (all passed), including a node-side check that Plasma is 9×9, keeps Pulse, has darker halo fills, a bright core, thin (not blobbed) bolts that reach the outer ring, and that Lava still has its four falloff fills. Shots: /workspace/pixel-lab/review/v250/plasma-frames.png, plasma-compare.png (v2.47–v2.49 15×15 vs v2.50 9×9; Plasma was unchanged in v2.48–v2.49, so the before sheet is the v2.47 capture), desktop-gallery.png.
+- Deployed dpl_F7AMsCpcWFgbSUSjuLsLrNNDWexE (production) -> https://pixel-lab-taupe.vercel.app  assets index-CurT2UFh.js / index-Cq7UlnqZ.css / preview-worker-YSKyacni.js
+- Honest weak spots: 9×9 cannot keep the long branching tendrils of the 15×15 orb, and some frames are quieter (a short bolt or a tight diamond) between bigger cracks. A bolt that runs through the core can read as a plus or T for a moment. A few tips sit one cell off the spine and look slightly 2-wide. The stylized clock "1" still has a small base bar; the SVG+CSS clock export is still a still of the time at export.
+
 ## v2.49 — circular Ripple, Fireworks launch + crackle, 9×9 Lava blobs (Peter t340u, t341u)
 - Ripple is the gallery card `loader:pond` (17×17, blue, 2.8s). Rings were growing out to the corner hypot (~11.3) and flattening into a square against the box sides. They now use the inscribed radius, fade before they hit the sides, and use a wider Euclidean anti-aliased band so the ring reads as a circle at every radius. Export, Save and Remix keep 17×17, blue, 2.8s, glow, and floor 0.
 - Fireworks (`loader:fireworks`) is now 11×15 so a single yellow dot can climb from the bottom centre to the burst point (with a short faint trail), then explode, then crackle. The original 8-ray plus/X mask (from v2.3) never had off-axis sparkles — there was no older crackle implementation to restore. The mask is now the full grid; unused cells stay dark. After the burst, hashed off-axis twinkles flicker around the rays. `stillPhase` is 0.48 so the thumbnail shows the burst. Duration 2.4s. Export, Save and Remix carry 11×15.
