@@ -112,3 +112,67 @@ export function layoutLabel(text: string): { cols: number; rows: number; cells: 
     const cols = Math.max(0, x - FONT_GAP);
     return { cols: Math.max(cols, 1), rows: FONT_H, cells, text: raw };
 }
+
+/** Default city ticker, including a trailing gap so the loop doesn't slam TOKYO into NEW YORK. */
+export const DEFAULT_MARQUEE_TEXT = "NEW YORK  LOS ANGELES  TORONTO  TOKYO";
+
+const TRAIL_GAP = "  ";
+
+export function normalizeMarqueeText(raw: string | undefined | null): string {
+    const s = (raw ?? "").replace(/\s+/g, " ").trim();
+    return (s || DEFAULT_MARQUEE_TEXT).slice(0, 80);
+}
+
+/** Lay out `text` plus a trailing gap; `on(x, y)` reads the looping tape (y is 0..6 in glyph space). */
+export function marqueeTape(text: string): { period: number; on: (x: number, y: number) => boolean } {
+    const laid = layoutLabel(normalizeMarqueeText(text) + TRAIL_GAP);
+    const set = new Set(laid.cells.map((c) => `${c.x},${c.y}`));
+    const period = Math.max(1, laid.cols);
+    return {
+        period,
+        on: (x, y) => set.has(`${((x % period) + period) % period},${y}`),
+    };
+}
+
+/** 24-hour HH:MM — compact enough for a 43-wide strip at 5px pitch. */
+export function formatClock(d: Date = new Date()): string {
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+}
+
+export function colonLit(d: Date = new Date()): boolean {
+    return d.getSeconds() % 2 === 0;
+}
+
+/** Cells of `text` centred in a cols×rows grid. Colon cells are included even when the colon is blinking off, so the caller can gate them. */
+export function layoutCentered(text: string, cols: number, rows: number): { cells: FontCell[]; colon: FontCell[] } {
+    const laid = layoutLabel(text);
+    const ox = Math.floor((cols - laid.cols) / 2);
+    const oy = Math.floor((rows - FONT_H) / 2);
+    const cells: FontCell[] = [];
+    const colon: FontCell[] = [];
+    // Find colon columns in the source layout (glyph ":").
+    const colonXs = new Set<number>();
+    let x = 0;
+    for (const ch of [...text]) {
+        if (ch === ":") {
+            for (let col = 0; col < FONT_W; col++) colonXs.add(x + col);
+        }
+        x += FONT_W + FONT_GAP;
+    }
+    for (const c of laid.cells) {
+        const cell = { x: c.x + ox, y: c.y + oy };
+        if (cell.x < 0 || cell.y < 0 || cell.x >= cols || cell.y >= rows) continue;
+        if (colonXs.has(c.x)) colon.push(cell);
+        else cells.push(cell);
+    }
+    return { cells, colon };
+}
+
+/** Whether grid cell (gx, gy) is lit for a centred clock at `date`. */
+export function clockCellOn(gx: number, gy: number, cols: number, rows: number, date: Date = new Date()): boolean {
+    const { cells, colon } = layoutCentered(formatClock(date), cols, rows);
+    if (cells.some((c) => c.x === gx && c.y === gy)) return true;
+    return colonLit(date) && colon.some((c) => c.x === gx && c.y === gy);
+}

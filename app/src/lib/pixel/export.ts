@@ -1,6 +1,8 @@
 import { dotElement, glowPeak, glowRadius, litGroups, svgParts, renderSvg } from "./svg";
 import { glowAmount, round } from "./model";
 import type { Config, Model } from "./types";
+import { isClock } from "./text-arts";
+import { exportClockHtml, exportClockReact, exportClockSvg, exportClockSwift } from "./export-clock";
 export type ExportFormat = "react" | "svg" | "html" | "swift";
 export interface ExportOptions {
     name: string;
@@ -337,6 +339,14 @@ ${cfg.bg ? `                ctx.fill(Path(roundedRect: CGRect(x: 0, y: 0, width:
 
 
 export function exportCode(format: ExportFormat, cfg: Config, o: ExportOptions): string {
+    if (isClock(cfg)) {
+        switch (format) {
+            case "react": return exportClockReact(cfg, o);
+            case "svg": return exportClockSvg(cfg, o);
+            case "html": return exportClockHtml(cfg, o);
+            case "swift": return exportClockSwift(cfg, o);
+        }
+    }
     switch (format) {
         case "react": return exportReact(cfg, o);
         case "svg": return exportSvg(cfg, o);

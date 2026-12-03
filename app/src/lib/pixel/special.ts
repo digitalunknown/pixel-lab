@@ -37,7 +37,7 @@ export const lockedColorState = (c: Pick<Config, "art" | "rhythm">) =>
     isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : null;
 
 export const isChoreographed = (c: Pick<Config, "rhythm">) =>
-    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket";
+    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar";
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -54,16 +54,22 @@ const sampleCurve = (oAt: (t: number) => number, easing: Easing, n = 72): Stop[]
     return stops;
 };
 
-const bodyRadius = (cols: number, rows: number) => Math.max(1, Math.round(Math.min(cols, rows) / 9));
+const bodyRadius = (cols: number, rows: number) => {
+    const m = Math.min(cols, rows);
+    if (m <= 9) return 1;
+    return Math.max(2, Math.round(m / 5));
+};
 
 /** Centre row the pellet path sits on. */
 export const midRow = (rows: number) => Math.round((rows - 1) / 2);
 
-const MOVE_END = 0.84;
+// Travel lasts the whole loop so the ghost fully exits before anything restarts.
+const MOVE_END = 1;
 
-const pacX = (t: number, cols: number, r: number, flip: boolean) => {
+const pacX = (t: number, cols: number, r: number, follow: number, flip: boolean) => {
     const start = -r - 0.6;
-    const end = cols - 1 + r + 0.6;
+    // Extra `follow` so the trailing ghost (pacX ± follow) also leaves the grid.
+    const end = cols - 1 + r + 0.6 + follow;
     const u = t >= MOVE_END ? 1 : Math.max(0, t) / MOVE_END;
     const x = start + (end - start) * u;
     return flip ? cols - 1 - x : x;
@@ -116,19 +122,19 @@ export function pacmanDots(cfg: Config, easing: Easing): SpecialDot[] {
     const out: SpecialDot[] = [];
 
     const pelletO = (gx: number) => (t: number) => {
-        if (t >= MOVE_END) return 0;
-        const px = pacX(t, cols, r, flip);
+        const px = pacX(t, cols, r, follow, flip);
+        const ghost = px + (flip ? follow : -follow);
         const mouth = flip ? px - r * 0.55 : px + r * 0.55;
-        const eaten = flip ? mouth <= gx : mouth >= gx;
-        return eaten ? 0 : 1;
+        // Eaten once Pac-Man's mouth has passed; never shown trailing the ghost.
+        if (flip ? mouth <= gx : mouth >= gx) return 0;
+        if (flip ? gx >= ghost - r - 0.2 : gx <= ghost + r + 0.2) return 0;
+        return 1;
     };
     const pacO = (gx: number, gy: number) => (t: number) => {
-        if (t >= MOVE_END) return 0;
-        return inPacman(gx, gy, pacX(t, cols, r, flip), py, r, flip, t) ? 1 : 0;
+        return inPacman(gx, gy, pacX(t, cols, r, follow, flip), py, r, flip, t) ? 1 : 0;
     };
     const ghostO = (gx: number, gy: number) => (t: number) => {
-        if (t >= MOVE_END) return 0;
-        const gxCenter = pacX(t, cols, r, flip) + (flip ? follow : -follow);
+        const gxCenter = pacX(t, cols, r, follow, flip) + (flip ? follow : -follow);
         return inGhost(gx, gy, gxCenter, py, r) ? 1 : 0;
     };
 
@@ -197,10 +203,10 @@ export const FLAG_WAVE_CELLS = 1;
 /** How much of a cycle travels across the fly — a crest and a trough are visible at once. */
 export const FLAG_WAVE_SPAN = 0.6;
 
-/** Canton size on the content grid: 4×3 on 9×7, scaled. */
+/** Canton size: official 7/13 of the hoist and 2/5 of the fly, with the 9×7 fallback. */
 export const flagCanton = (cols: number, rows: number) => ({
-    w: Math.max(3, Math.round((cols * 4) / 9)),
-    h: Math.max(2, Math.round((rows * 3) / 7)),
+    w: Math.max(3, Math.round((cols * 2) / 5)),
+    h: Math.max(2, rows >= 13 ? Math.round((rows * 7) / 13) : Math.round((rows * 3) / 7)),
 });
 
 /** Colour of one flag cell in CONTENT grid space, honouring flip. */
@@ -216,10 +222,10 @@ export function flagFill(gx: number, gy: number, cols: number, rows: number, fli
     return y % 2 === 0 ? FLAG_RED : FLAG_WHITE;
 }
 
-/** Rows above (and below) the 9×7 flag so it sits in the middle of the square grid. */
+/** One empty row above and below for the wave; remaining rows are stripe content. */
 export const flagSpare = (rows: number) => {
-    if (rows < FLAG_CONTENT_ROWS) return 0;
-    return Math.floor((rows - FLAG_CONTENT_ROWS) / 2);
+    if (rows <= 1) return 0;
+    return Math.min(FLAG_SPARE, Math.floor((rows - 1) / 2));
 };
 
 
@@ -392,24 +398,23 @@ export function flameRole(gx: number, gy: number, cols: number, rows: number): F
 }
 
 const FLAME_FRAMES: Record<FlameRole, number[]> = {
-    // Base stays lit; core and mid only shimmer. 12-frame loop so the tip
-    // can run an irregular rhythm without a two-frame blink.
-    core:  [1.00, 0.96, 1.00, 0.94, 1.00, 0.97, 0.95, 1.00, 0.96, 1.00, 0.94, 0.98],
-    mid:   [0.95, 1.00, 0.92, 1.00, 0.94, 1.00, 0.90, 0.96, 1.00, 0.93, 0.98, 0.95],
-    edge:  [0.82, 0.90, 0.78, 0.92, 0.85, 0.88, 0.80, 0.90, 0.84, 0.91, 0.79, 0.87],
-    // Top silhouette (peaks at y=1, sway at y=2, fork at y=3). Choreographed
-    // together at phase 0: rise, fall, lean left/right, dip, burst.
-    peakL: [0.00, 1.00, 0.90, 0.00, 0.00, 0.00, 0.00, 0.95, 0.00, 0.00, 0.00, 0.15],
-    peakC: [1.00, 0.20, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 1.00, 0.00, 0.90],
-    peakR: [0.00, 0.00, 0.00, 0.00, 1.00, 0.90, 0.00, 0.00, 0.00, 0.00, 0.15, 0.00],
-    midL:  [0.00, 1.00, 1.00, 0.85, 0.00, 0.00, 0.90, 1.00, 0.00, 0.80, 0.00, 0.00],
-    tip:   [1.00, 0.95, 0.15, 0.00, 0.20, 1.00, 1.00, 0.90, 0.10, 1.00, 0.95, 1.00],
-    midR:  [0.00, 0.00, 0.00, 0.90, 1.00, 1.00, 0.85, 0.00, 0.00, 0.80, 1.00, 0.00],
-    tipL:  [0.90, 1.00, 1.00, 0.90, 0.70, 0.15, 0.95, 1.00, 0.85, 0.90, 0.10, 0.85],
-    tipR:  [0.90, 0.85, 0.90, 1.00, 1.00, 1.00, 0.90, 0.10, 0.85, 0.90, 1.00, 0.95],
+    // Base stays present but shimmers so the body doesn't read as a solid rocket.
+    core:  [1.00, 0.92, 1.00, 0.88, 0.97, 1.00, 0.90, 0.96, 1.00, 0.86, 0.95, 0.98],
+    mid:   [0.95, 0.82, 1.00, 0.78, 0.94, 0.88, 0.70, 0.96, 0.84, 1.00, 0.76, 0.90],
+    edge:  [0.82, 0.70, 0.90, 0.62, 0.85, 0.74, 0.58, 0.88, 0.66, 0.80, 0.54, 0.78],
+    // Tip silhouette changes every frame: height jumps, the top forks, then dips.
+    // Many hard offs so it never sits as a static orange triangle. Embers stay below.
+    peakL: [0.00, 1.00, 1.00, 0.00, 0.00, 0.00, 0.00, 1.00, 0.00, 1.00, 0.00, 0.00],
+    peakC: [1.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 1.00, 1.00, 0.00, 0.00, 1.00],
+    peakR: [0.00, 0.00, 0.00, 0.00, 1.00, 1.00, 0.00, 1.00, 0.00, 0.00, 0.00, 0.00],
+    midL:  [0.85, 1.00, 1.00, 1.00, 0.00, 0.00, 0.00, 1.00, 0.00, 1.00, 0.00, 0.70],
+    tip:   [1.00, 0.40, 0.00, 0.00, 0.00, 0.85, 0.00, 1.00, 1.00, 0.00, 0.00, 1.00],
+    midR:  [0.85, 0.00, 0.00, 1.00, 1.00, 1.00, 0.00, 1.00, 0.00, 0.00, 0.00, 0.70],
+    tipL:  [0.70, 1.00, 1.00, 1.00, 0.00, 0.00, 0.20, 0.00, 0.00, 1.00, 0.00, 0.00],
+    tipR:  [0.70, 0.00, 0.00, 1.00, 1.00, 1.00, 0.20, 0.00, 0.00, 0.00, 0.00, 0.00],
     // Irregular side licks; neighbouring tongues are desynced by phase.
     tongue: [0.00, 0.85, 0.40, 0.00, 0.95, 0.20, 0.00, 0.70, 0.15, 0.00, 1.00, 0.35],
-    // Single-cell ember: pops on, then fades. Phase walks it up a track.
+    // Single-cell ember: pops on, then fades. Phase walks it up a track. Leave as-is.
     ember: [0.00, 1.00, 0.70, 0.35, 0.10, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00],
 };
 
@@ -506,6 +511,76 @@ export function flameDots(cfg: Config, easing: Easing): SpecialDot[] {
     return out;
 }
 
+export const isSonar = (c: Pick<Config, "art" | "rhythm">) => c.art === "sonar" || c.rhythm === "sonar";
+
+const TAU = Math.PI * 2;
+const wrapTau = (a: number) => {
+    let x = a % TAU;
+    if (x < 0) x += TAU;
+    return x;
+};
+
+/**
+ * PPI-style sonar: a clockwise sweep from the centre, a faint outer ring, and
+ * a handful of pings that light as the beam passes and fade out behind it.
+ */
+export function sonarDots(cfg: Config, easing: Easing): SpecialDot[] {
+    const { cols, rows } = cfg;
+    const cx = (cols - 1) / 2;
+    const cy = (rows - 1) / 2;
+    const rMax = Math.min(cx, cy);
+    const fill = cfg.colors[0] ?? "#c8f000";
+    // Fixed contacts at mixed ranges and bearings (cell centres nearest each point).
+    const pingKey = new Set<string>();
+    const pingSpecs: Array<[number, number]> = [
+        [0.18, 0.78],
+        [0.38, 0.58],
+        [0.55, 0.86],
+        [0.72, 0.48],
+        [0.90, 0.70],
+    ];
+    for (const [af, rf] of pingSpecs) {
+        const ang = -Math.PI / 2 + af * TAU;
+        const rr = rf * rMax;
+        const gx = Math.round(cx + Math.cos(ang) * rr);
+        const gy = Math.round(cy + Math.sin(ang) * rr);
+        if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) pingKey.add(`${gx},${gy}`);
+    }
+    const out: SpecialDot[] = [];
+    for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+            const dx = gx - cx;
+            const dy = gy - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > rMax + 0.4) continue;
+            const ang = Math.atan2(dy, dx);
+            const ring = Math.abs(dist - rMax) <= 0.55;
+            const isPing = pingKey.has(`${gx},${gy}`);
+            const oAt = (t: number) => {
+                const sweep = -Math.PI / 2 + t * TAU;
+                const delta = wrapTau(sweep - ang);
+                const beamW = 0.22;
+                const trailW = 1.05;
+                const beam = Math.max(0, 1 - delta / beamW);
+                const trail = Math.max(0, 1 - delta / trailW) * 0.32;
+                let o = Math.max(beam, trail);
+                if (dist < 0.45) o = Math.max(o, 0.35 + 0.65 * beam);
+                if (ring) o = Math.max(o, 0.16);
+                if (isPing) {
+                    const fade = 0.42 * TAU;
+                    if (delta < fade) {
+                        const u = 1 - delta / fade;
+                        o = Math.max(o, u * u);
+                    }
+                }
+                return o;
+            };
+            out.push({ gx, gy, fill, overlay: true, stops: sampleCurve(oAt, easing, 72) });
+        }
+    }
+    return out;
+}
+
 /** Locked rocket palette: light body, red nose/fins, blue window. Exhaust and stars are fixed accents. */
 export const ROCKET_BODY = "#e8e8ee";
 export const ROCKET_RED = "#ff3b30";
@@ -546,10 +621,22 @@ const rocketAnchor = (cols: number, rows: number) => ({
     oy: Math.floor((rows - 9) / 2),
 });
 
-/** Role of a cell in the centered 9×9 rocket, or null if the cell is empty space. */
+/** Role of a cell in the rocket silhouette, or null if the cell is empty space. */
 export function rocketRole(gx: number, gy: number, cols: number, rows: number): RocketRole | null {
-    const { ox, oy } = rocketAnchor(cols, rows);
-    const mx = gx - ox, my = gy - oy;
+    // Keep the hand-authored 9×9 ship on the original grid.
+    if (cols <= 9 && rows <= 9) {
+        const { ox, oy } = rocketAnchor(cols, rows);
+        const mx = gx - ox, my = gy - oy;
+        return ROCKET_MAP_9[my]?.[mx] ?? null;
+    }
+    // 2× nearest-neighbour scale of the 7×5 ship (source cols 1–7, rows 2–6), centred with a little room for stars.
+    const sw = 14, sh = 10;
+    const ox = Math.max(0, Math.floor((cols - sw) / 2) - 1);
+    const oy = Math.floor((rows - sh) / 2);
+    const lx = gx - ox, ly = gy - oy;
+    if (lx < 0 || ly < 0 || lx >= sw || ly >= sh) return null;
+    const mx = 1 + Math.floor(lx / 2);
+    const my = 2 + Math.floor(ly / 2);
     return ROCKET_MAP_9[my]?.[mx] ?? null;
 }
 
@@ -587,8 +674,8 @@ const rocketFlicker = (frames: number[], easing: Easing): Stop[] => {
 };
 
 /** One (speed=1) or two (speed=2) tent pulses per loop; width is one cell at that speed. */
-const starPulse = (speed: number, easing: Easing, peak: number): Stop[] => {
-    const width = 1 / (9 * speed);
+const starPulse = (speed: number, easing: Easing, peak: number, span = 9): Stop[] => {
+    const width = 1 / (Math.max(3, span) * speed);
     return evenCurve((t) => {
         let best = 0;
         for (let k = 0; k < speed; k++) {
@@ -646,10 +733,10 @@ export function rocketDots(cfg: Config, easing: Easing): SpecialDot[] {
     const solid = evenCurve(() => 1, easing, 2);
     const exhaust = rocketFlicker([1.00, 0.72, 0.95, 0.55, 1.00, 0.68, 0.90, 0.60], easing);
     const tip = rocketFlicker([0.70, 0.15, 0.95, 0.00, 0.80, 0.20, 1.00, 0.25], easing);
-    const slow = starPulse(1, easing, 1);
-    const fast = starPulse(2, easing, 1);
-    const slowDim = starPulse(1, easing, 0.42);
-    const fastDim = starPulse(2, easing, 0.42);
+    const slow = starPulse(1, easing, 1, cols);
+    const fast = starPulse(2, easing, 1, cols);
+    const slowDim = starPulse(1, easing, 0.42, cols);
+    const fastDim = starPulse(2, easing, 0.42, cols);
 
     const out: SpecialDot[] = [];
     const push = (gx: number, gy: number, fill: string, stops: Stop[], p = 0) => {

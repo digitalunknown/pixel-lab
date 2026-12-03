@@ -1,6 +1,6 @@
 export type Kind = "loader" | "icon" | "pattern";
 export type DotShape = "square" | "rounded" | "round" | "diamond";
-export type Rhythm = "none" | "breathe" | "pulse" | "wave" | "scan" | "orbit" | "ripple" | "sparkle" | "typewriter" | "meter" | "barwave" | "taillight" | "flyout" | "fireworks" | "pacman" | "pond" | "usflag" | "flame" | "rocket" | "globe";
+export type Rhythm = "none" | "breathe" | "pulse" | "wave" | "scan" | "orbit" | "ripple" | "sparkle" | "typewriter" | "meter" | "barwave" | "taillight" | "flyout" | "fireworks" | "pacman" | "pond" | "usflag" | "flame" | "rocket" | "globe" | "marquee" | "clock" | "sonar";
 /** smooth = monotone-cubic through the rhythm's key points; linear = straight lines; steps = 4 held brightness levels. */
 export type Easing = "smooth" | "linear" | "steps";
 export type ColorMap = "motion" | "grid" | "scatter";
@@ -53,6 +53,8 @@ export interface Config {
     direction: Direction;
     floor: number;
     seed: number;
+    /** Ticker text for the Marquee example. */
+    text?: string;
     /** Export / preview size in px (width). */
     size: number;
 }

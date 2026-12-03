@@ -1,6 +1,7 @@
 import { buildModel, glowAmount, round } from "./model";
 import { EASING_CSS } from "./rhythms";
 import type { Config, Model } from "./types";
+import { isMarquee } from "./text-arts";
 
 export interface SvgOptions {
     /** Rendered width in px (height follows aspect). Omit for no width/height attrs. */
@@ -202,7 +203,7 @@ export function svgParts(cfg: Config, opts: SvgOptions = {}, model?: Model): Svg
     css.push(`.${id}{--dur:${opts.themeVars ? `var(--pixel-duration,${dur})` : dur};--on:${on};--off:${offMix};overflow:visible}`);
     const frozen = animated && typeof opts.freeze === "number";
     if (animated && !frozen) {
-        const ease = cfg.rhythm === "flyout" ? "step-end" : EASING_CSS[cfg.easing];
+        const ease = cfg.rhythm === "flyout" || isMarquee(cfg) || cfg.easing === "steps" ? "step-end" : EASING_CSS[cfg.easing];
         css.push(`.${id} .d{fill:var(--on);animation:var(--k,${id}-k0) var(--dur) ${ease} infinite;animation-duration:calc(var(--dur)*var(--m,1));animation-delay:calc((var(--p) - 1)*var(--dur)*var(--m,1))}`);
         if (m.curves.length) m.curves.forEach((stops, i) => css.push(keyframesCssFromStops(m, stops, `${id}-k${i}`)));
         else css.push(keyframesCssFromStops(m, m.stops, `${id}-k0`));

@@ -74,20 +74,22 @@ export function GalleryCard({
             <div ref={well} className="flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary sm:rounded-lg" data-testid="gallery-preview">
                 <PixelImg config={example.config} size={draw} animate={live} playSpecial stillPhase={example.stillPhase} dprCap={2} />
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 px-1">
                 <h3 className="min-w-0 truncate text-sm font-medium text-primary" data-testid="gallery-card-title">{example.name}</h3>
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                     <ButtonUtility
-                        size="sm"
+                        size="xs"
                         color="tertiary"
+                        className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
                         icon={Download01}
                         tooltip="Export"
                         onPress={() => setExportOpen(true)}
                         data-testid="gallery-export"
                     />
                     <ButtonUtility
-                        size="sm"
+                        size="xs"
                         color="tertiary"
+                        className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
                         icon={saved ? Check : Save01}
                         tooltip={saved ? "Saved" : "Save to library"}
                         onPress={() => {
@@ -97,8 +99,9 @@ export function GalleryCard({
                         data-testid="gallery-save"
                     />
                     <ButtonUtility
-                        size="sm"
+                        size="xs"
                         color="tertiary"
+                        className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
                         icon={Edit01}
                         tooltip="Remix in Builder"
                         onPress={() => onRemix(example.name, cfg, example.id)}

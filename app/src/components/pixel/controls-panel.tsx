@@ -6,6 +6,8 @@ import { Tabs } from "@/components/application/tabs/tabs";
 import { ART_BY_ID, artsOfKind } from "@/lib/pixel/arts";
 import { GRADIENT_PRESETS, sameGradient } from "@/lib/pixel/gradients";
 import { DEFAULT_OFF_OPACITY, LOADER_PRESETS, MAIN_LOADER_PRESETS, MORE_LOADER_PRESETS, applyLoaderPreset, kindDefaults, motionThumbConfig, thumbConfig, withLockedColors } from "@/lib/pixel/presets";
+import { isMarquee } from "@/lib/pixel/text-arts";
+import { Input } from "@/components/base/input/input";
 import { nearestPackT, packFromT, packLabel, tFromPack } from "@/lib/pixel/pack";
 import { isChoreographed, isColorLocked, isFlame, isPacman, isRocket, isUsFlag } from "@/lib/pixel/special";
 import { DIRECTIONS, FLYOUT_DIRECTIONS, RHYTHM_BY_ID, isFlyoutDir, selectableRhythms } from "@/lib/pixel/rhythms";
@@ -233,7 +235,10 @@ function ControlsPanelImpl({ config: c, presetId, dirty, onChange, onReplace, ti
                 )}
                 {c.rhythm !== "none" && (
                     <FieldGroup testId="group-motion-sliders">
-                        <SliderField label="Loop duration" value={c.duration} min={0.4} max={6} step={0.1} onChange={(v) => set({ duration: v })} format={(v) => `${v.toFixed(1)}s`} />
+                        {isMarquee(c) && (
+                            <Input size="sm" label="Text" value={c.text ?? ""} onChange={(v) => set({ text: v })} data-testid="marquee-text" />
+                        )}
+                        <SliderField label="Loop duration" value={c.duration} min={0.4} max={20} step={0.1} onChange={(v) => set({ duration: v })} format={(v) => `${v.toFixed(1)}s`} />
                         {c.rhythm !== "flyout" && !isChoreographed(c) && (
                             <>
                                 <SliderField label={c.rhythm === "sparkle" ? "Randomness" : "Stagger"} value={c.stagger} min={0} max={1} step={0.05} onChange={(v) => set({ stagger: v })} format={(v) => `${Math.round(v * 100)}%`} />

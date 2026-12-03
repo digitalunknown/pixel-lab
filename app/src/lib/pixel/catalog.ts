@@ -71,7 +71,7 @@ type Bake = {
 
 /**
  * Per-example bake: grid, colour and speed, chosen to suit the piece.
- * Colour-locked More scenes are omitted (they stay on their 9×9 locked palettes).
+ * Colour-locked More scenes are omitted (they keep their locked palettes and baked grid).
  */
 const BAKES: Record<string, Bake> = {
     // Square for spinners, icons and scenes. Wide bars for progress / scan / type.
@@ -80,20 +80,19 @@ const BAKES: Record<string, Bake> = {
     "loader:halo": { grid: 9, color: BAKE_COLORS.white, duration: 2.4, showOff: false },
     "loader:sparkle": { grid: 13, color: BAKE_COLORS.yellow, duration: 1.6, showOff: false },
     "loader:seek": { cols: 9, rows: 5, color: BAKE_COLORS.lime, duration: 1.05, stillPhase: 0.2, showOff: true },
-    "loader:sonar": { grid: 5, color: BAKE_COLORS.blue, duration: 2, showOff: false },
+    "loader:sonar": { grid: 11, color: BAKE_COLORS.lime, duration: 2, showOff: false },
     "loader:arrow": { grid: 9, color: BAKE_COLORS.red, duration: 1, showOff: false },
     "loader:typing": { cols: 9, rows: 3, color: BAKE_COLORS.white, duration: 0.85, stillPhase: 0.2, showOff: false },
-    "loader:heartbeat": { grid: 9, color: BAKE_COLORS.red, duration: 1.15, showOff: false },
+    "loader:heartbeat": { grid: 9, color: BAKE_COLORS.red, duration: 1.4, showOff: false },
     "loader:equalizer": { cols: 9, rows: 5, color: BAKE_COLORS.lime, duration: 1.15, showOff: true },
     "loader:wave": { cols: 9, rows: 5, color: BAKE_COLORS.blue, duration: 0.8, showOff: true },
     "loader:spokes": { grid: 9, color: BAKE_COLORS.yellow, duration: 1.45, showOff: false },
-    "loader:breathe": { grid: 3, color: BAKE_COLORS.white, duration: 3.2, stillPhase: 0, showOff: false },
+    "loader:breathe": { grid: 9, color: BAKE_COLORS.white, duration: 3.2, stillPhase: 0, showOff: false },
     "loader:rain": { cols: 15, rows: 7, color: BAKE_COLORS.blue, duration: 1.35, showOff: true },
     "loader:type": { cols: 15, rows: 5, color: BAKE_COLORS.lime, duration: 2.8, showOff: true },
     "loader:bullseye": { grid: 9, color: BAKE_COLORS.red, duration: 1.9, showOff: false },
     "loader:monitor": { cols: 15, rows: 5, color: BAKE_COLORS.lime, duration: 1.25, showOff: true },
     "loader:dna": { cols: 7, rows: 15, color: BAKE_COLORS.blue, duration: 2.1, showOff: false },
-    "loader:arcs": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.4, showOff: false },
     "loader:triangle": { grid: 9, color: BAKE_COLORS.red, duration: 1.45, stillPhase: 0, showOff: false },
     "loader:fireworks": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.7, stillPhase: 0.55, showOff: false },
     "loader:pond": { grid: 17, color: BAKE_COLORS.blue, duration: 2.8, stillPhase: 0.5, showOff: false },
@@ -146,7 +145,10 @@ const BAKES: Record<string, Bake> = {
     "pattern:diamonds": { grid: 15, color: BAKE_COLORS.lime, duration: 2.4 },
     "pattern:rings": { grid: 9, color: BAKE_COLORS.blue, duration: 3 },
     "pattern:crosshatch": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
+    "more:marquee": { cols: 43, rows: 9, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
+    "more:clock": { cols: 43, rows: 9, color: BAKE_COLORS.lime, duration: 2, showOff: true },
 };
+
 
 function cloneConfig(c: Config): Config {
     return clampConfig({ ...c, colors: [...c.colors] });
@@ -160,7 +162,7 @@ function withGalleryGlow(c: Config): Config {
 
 function bake(id: string, base: Config): { config: Config; stillPhase?: number } {
     const b = BAKES[id];
-    // Colour-locked scenes keep their palette and 9×9 grid (clampConfig already forces this).
+    // Colour-locked scenes keep their palette and their own baked grid.
     if (!b || isColorLocked(base)) {
         return { config: withGalleryGlow(clampConfig({ ...base })) };
     }

@@ -1,7 +1,8 @@
 import { buildMask } from "./arts";
 import { hash } from "./rand";
 import { RHYTHM_BY_ID, barwaveOrigin, barwaveStops, fireworksStops, flyoutShift, flyoutStops, meterStops, sampleStops, taillightStops } from "./rhythms";
-import { flameDots, globeDots, isColorLocked, isFlame, isGlobe, isPacman, isPond, isRocket, isUsFlag, pacmanDots, pondStops, rocketDots, usflagDots } from "./special";
+import { flameDots, globeDots, isColorLocked, isFlame, isGlobe, isPacman, isPond, isRocket, isSonar, isUsFlag, pacmanDots, pondStops, rocketDots, sonarDots, usflagDots } from "./special";
+import { clockDots, isClock, isMarquee, marqueeDots } from "./text-arts";
 import type { Config, Dot, Model, Stop } from "./types";
 
 export const round = (n: number, d = 2) => {
@@ -365,7 +366,7 @@ export function buildModel(cfg: Config): Model {
         return d;
     });
 
-    const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : isGlobe(cfg) ? globeDots(cfg, cfg.easing) : null;
+    const special = isPacman(cfg) ? pacmanDots(cfg, cfg.easing) : isUsFlag(cfg) ? usflagDots(cfg, cfg.easing) : isFlame(cfg) ? flameDots(cfg, cfg.easing) : isRocket(cfg) ? rocketDots(cfg, cfg.easing) : isGlobe(cfg) ? globeDots(cfg, cfg.easing) : isMarquee(cfg) ? marqueeDots(cfg, cfg.easing) : isClock(cfg) ? clockDots(cfg, cfg.easing) : isSonar(cfg) ? sonarDots(cfg, cfg.easing) : null;
     if (special) {
         const cellAt = (gx: number, gy: number) => {
             const x = round(padPx + gx * cell + inset, 3);
@@ -397,12 +398,12 @@ export function buildModel(cfg: Config): Model {
     lit.sort((a, b) => order.get(`${a.p}|${a.m}|${a.fill ?? ""}|${a.ci ?? ""}`)! - order.get(`${b.p}|${b.m}|${b.fill ?? ""}|${b.ci ?? ""}`)!);
 
     const def = RHYTHM_BY_ID[cfg.rhythm];
-    const stops = cfg.rhythm === "meter" || cfg.rhythm === "barwave" || cfg.rhythm === "taillight" || flyout || cfg.rhythm === "fireworks" || isPacman(cfg) || isPond(cfg) || isUsFlag(cfg) || isFlame(cfg) || isRocket(cfg) || isGlobe(cfg) ? (curves[0] ?? []) : def ? floorStops(sampleStops(def.pts, cfg.easing), cfg.floor) : [];
+    const stops = cfg.rhythm === "meter" || cfg.rhythm === "barwave" || cfg.rhythm === "taillight" || flyout || cfg.rhythm === "fireworks" || isPacman(cfg) || isPond(cfg) || isUsFlag(cfg) || isFlame(cfg) || isRocket(cfg) || isGlobe(cfg) || isMarquee(cfg) || isClock(cfg) || isSonar(cfg) ? (curves[0] ?? []) : def ? floorStops(sampleStops(def.pts, cfg.easing), cfg.floor) : [];
     const cornerR = cfg.dotShape === "rounded" ? round(cfg.dotSize * 0.28) : 0;
     const litKey = new Set(lit.map((d) => `${d.x},${d.y}`));
     // Flag, Rocket and Flame overlays sit on the shared 9×9 grid: every cell keeps a static off
     // dot underneath so unused (shifted-away or flickering) cells stay on-grid in the off colour.
-    const off = (isUsFlag(cfg) || isRocket(cfg) || isFlame(cfg)) && cfg.showOff ? all : all.filter((c) => !litKey.has(`${c.x},${c.y}`));
+    const off = (isUsFlag(cfg) || isRocket(cfg) || isFlame(cfg) || isMarquee(cfg) || isClock(cfg) || isPacman(cfg) || isSonar(cfg)) && cfg.showOff ? all : all.filter((c) => !litKey.has(`${c.x},${c.y}`));
     return { viewW, viewH, cell, padPx, inset, cellsX, cellsY, dotSize: cfg.dotSize, cornerR, lit, all, off, stops, curves, cfg };
 }
 

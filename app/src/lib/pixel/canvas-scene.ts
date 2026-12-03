@@ -6,6 +6,7 @@
 import { buildModel, glowAmount, patternTilePhase, tileGridMetrics } from "./model";
 import { dotPathD, glowPeak, glowRadius } from "./svg";
 import type { Config, Model, Stop } from "./types";
+import { clockGroupOn, isClock, isMarquee } from "./text-arts";
 
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -174,11 +175,19 @@ export function opacityAt(stops: Model["stops"], easing: Config["easing"], u: nu
     return span <= 0 ? b.o : a.o + (b.o - a.o) * Math.min(1, Math.max(0, (u - a.t) / span));
 }
 
-export function groupOpacity(s: Scene, g: { p: number; m: number; stops?: Stop[] }, T: number): number {
+export function groupOpacity(s: Scene, g: { p: number; m: number; stops?: Stop[]; dots?: { cx: number; cy: number }[] }, T: number): number {
     if (!s.animated) return 1;
+    const cfg = s.model.cfg;
+    if (isClock(cfg) && g.dots && g.dots.length) {
+        const m = s.model;
+        const d = g.dots[0];
+        const gx = Math.round((d.cx - m.dotSize / 2 - m.padPx - m.inset) / m.cell);
+        const gy = Math.round((d.cy - m.dotSize / 2 - m.padPx - m.inset) / m.cell);
+        return clockGroupOn(cfg, gx, gy) ? 1 : 0;
+    }
     let u = T / (s.dur * g.m) - g.p;
     u -= Math.floor(u);
-    const hold = s.model.cfg.rhythm === "flyout";
+    const hold = s.model.cfg.rhythm === "flyout" || isMarquee(cfg) || cfg.easing === "steps";
     return opacityAt(g.stops ?? s.model.stops, s.easing, u, hold);
 }
 

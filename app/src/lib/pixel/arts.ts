@@ -825,30 +825,27 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
         label: "Aventador",
         prim: () => ({}),
         params: [],
-        // One Aventador taillight: two 5-tall chevrons pointing right, joined by a
-        // horizontal spine on the middle row from the left edge through both tips
-        // (the Y-light bar). 7 wide, centered on 9×9 (and on larger grids).
+        // One Aventador taillight: three 5-tall chevrons pointing right, joined by a
+        // horizontal spine on the middle row through all three tips, with 2-col gaps
+        // between the arms. 11×5 motif, centered on the grid (fits the 13×7 bake).
         mask: (c: Config) => {
-            const canon = [
-                ".........",
-                ".........",
-                ".#...#...",
-                "..#...#..",
-                ".#######.",
-                "..#...#..",
-                ".#...#...",
-                ".........",
-                ".........",
+            const motif = [
+                ".#...#...#.",
+                "..#...#...#",
+                ".##########",
+                "..#...#...#",
+                ".#...#...#.",
             ];
+            const mw = motif[0].length, mh = motif.length;
             const { cols, rows } = c;
             const out = new Array<boolean>(cols * rows).fill(false);
-            const ox = Math.floor((cols - 9) / 2);
-            const oy = Math.floor((rows - 9) / 2);
-            for (let y = 0; y < 9; y++) {
-                for (let x = 0; x < 9; x++) {
-                    if (canon[y][x] !== "#") continue;
+            const ox = Math.floor((cols - mw) / 2);
+            const oy = Math.floor((rows - mh) / 2);
+            for (let y = 0; y < mh; y++) {
+                for (let x = 0; x < mw; x++) {
+                    if (motif[y][x] !== "#") continue;
                     const gx = ox + x, gy = oy + y;
-                    if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) out[gy * cols + x] = true;
+                    if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) out[gy * cols + gx] = true;
                 }
             }
             return out;
@@ -868,6 +865,24 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
                     if (globeOnAtRest(x, y, cols, rows)) out[y * cols + x] = true;
             return out;
         },
+    },
+    marquee: {
+        label: "Marquee",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    clock: {
+        label: "Local time",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    sonar: {
+        label: "Sonar",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
     },
 
 };

@@ -2,6 +2,7 @@ import { ART_BY_ID } from "./arts";
 import { RHYTHM_BY_ID } from "./rhythms";
 import type { Config, Kind, Rhythm } from "./types";
 import { FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, isFlame, isLegacySunset, isPacman, isRocket, isUsFlag } from "./special";
+import { DEFAULT_MARQUEE_TEXT } from "./pixel-font";
 
 /**
  * Shared default grid density for loaders, icons and patterns.
@@ -67,10 +68,10 @@ export function motionThumbConfig(dc: Config, rhythm: Config["rhythm"]): Config 
 /** Thumbnail of an art in the current config, keeping the current density. */
 /** Overlay locked palette + forced art/rhythm for choreographed colour-locked presets. */
 export function withLockedColors(c: Config): Config {
-    if (c.art === "usflag" || isUsFlag(c)) return { ...c, art: "usflag", rhythm: "usflag", ...FLAG_COLOR_STATE, cols: 9, rows: 9 };
-    if (c.art === "rocket" || isRocket(c) || isLegacySunset(c)) return { ...c, art: "rocket", rhythm: "rocket", ...ROCKET_COLOR_STATE, cols: 9, rows: 9 };
-    if (c.art === "flame" || isFlame(c)) return { ...c, art: "flame", rhythm: "flame", ...FLAME_COLOR_STATE, cols: 9, rows: 9 };
-    if (c.art === "pacman" || isPacman(c)) return { ...c, art: "pacman", rhythm: "pacman", ...PACMAN_COLOR_STATE, cols: 9, rows: 9 };
+    if (c.art === "usflag" || isUsFlag(c)) return { ...c, art: "usflag", rhythm: "usflag", ...FLAG_COLOR_STATE };
+    if (c.art === "rocket" || isRocket(c) || isLegacySunset(c)) return { ...c, art: "rocket", rhythm: "rocket", ...ROCKET_COLOR_STATE };
+    if (c.art === "flame" || isFlame(c)) return { ...c, art: "flame", rhythm: "flame", ...FLAME_COLOR_STATE };
+    if (c.art === "pacman" || isPacman(c)) return { ...c, art: "pacman", rhythm: "pacman", ...PACMAN_COLOR_STATE };
     return c;
 }
 
@@ -133,10 +134,10 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("halo", "Halo", "ring", "orbit", { direction: "ccw", duration: 2, glow: 0.8, weight: 1 }),
     L("sparkle", "Sparkle", "grid", "sparkle", { glow: 0.7, duration: 2.2, seed: 11 }),
     L("seek", "Corner scan", "frame", "scan", { direction: "cw", duration: 1.3 }),
-    L("sonar", "Sonar", "target", "ripple", { duration: 1.8, glow: 0.8 }),
+    L("sonar", "Sonar", "sonar", "sonar", { duration: 2, glow: 1, showOff: false, cols: 11, rows: 11, colors: ["#c8f000"], colorOff: "#222818", dotShape: "round" }),
     L("arrow", "Seek", "arrow-right", "scan", { duration: 1.2, glow: 0.8, weight: 2 }),
     L("typing", "Typing", "row", "wave", { duration: 1.2, stagger: 0.7 }),
-    L("heartbeat", "Heartbeat", "heart", "pulse", { duration: 1.3, glow: 0.8 }),
+    L("heartbeat", "Heartbeat", "heart", "pulse", { duration: 1.4, glow: 0.8 }),
     L("equalizer", "Equalizer", "bars", "meter", { duration: 1.6, stagger: 1, dotShape: "rounded" }),
     L("wave", "Wave", "bars", "barwave", { duration: 0.9, stagger: 1, easing: "smooth", direction: "outward", glow: 0.7, dotShape: "rounded" }),
     L("spokes", "Spokes", "spokes", "orbit", { duration: 1.8, glow: 0.8 }),
@@ -146,20 +147,21 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("bullseye", "Bullseye", "bullseye", "ripple", { direction: "outward", duration: 1.8, stagger: 1, glow: 0.7 }),
     L("monitor", "Monitor", "ecg", "scan", { direction: "right", duration: 1.5, stagger: 1, glow: 0.6 }),
     L("dna", "DNA", "helix", "wave", { direction: "down", duration: 2, stagger: 1 }),
-    L("arcs", "Arcs", "arcs", "orbit", { direction: "cw", duration: 1.6, stagger: 1, glow: 0.7 }),
     L("triangle", "Triangle", "triangle", "scan", { direction: "cw", duration: 1.6, stagger: 1 }),
     L("fireworks", "Fireworks", "fireworks", "fireworks", { glow: 0.8 }),
-    L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true }),
+    L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true, cols: 21, rows: 11, dotShape: "round" }),
     L("pond", "Ripple", "pond", "pond", { glow: 0.7, duration: 2.4 }),
     L("aventador", "Aventador", "aventador", "taillight", { glow: 0.85, duration: 2, stagger: 0.28, direction: "right", showOff: true, floor: 0.12, dotShape: "rounded" }),
     L("globe", "Globe", "globe", "globe", { glow: 0.7, duration: 2.8, stagger: 0, direction: "right", showOff: true, floor: 0, easing: "linear", dotShape: "rounded" }),
-    L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded" }),
-    L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", ...ROCKET_COLOR_STATE }),
-    L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", ...FLAME_COLOR_STATE }),
+    L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded", cols: 21, rows: 15 }),
+    L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", cols: 21, rows: 11, ...ROCKET_COLOR_STATE }),
+    L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", cols: 15, rows: 17, ...FLAME_COLOR_STATE }),
+    L("marquee", "Marquee", "marquee", "marquee", { glow: 1, duration: 16, easing: "steps", showOff: true, cols: 43, rows: 9, colors: ["#ffd000"], colorOff: "#2a2a20", dotShape: "square", text: DEFAULT_MARQUEE_TEXT, stagger: 0, floor: 0 }),
+    L("clock", "Local time", "clock", "clock", { glow: 1, duration: 2, easing: "steps", showOff: true, cols: 43, rows: 9, colors: ["#c8f000"], colorOff: "#222818", dotShape: "square", stagger: 0, floor: 0 }),
 ];
 
 /** Character / novelty loaders shown on the More tab of the preset picker. */
-export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame"]);
+export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame", "marquee", "clock"]);
 export const MAIN_LOADER_PRESETS = LOADER_PRESETS.filter((p) => !MORE_LOADER_IDS.has(p.id));
 export const MORE_LOADER_PRESETS = LOADER_PRESETS.filter((p) => MORE_LOADER_IDS.has(p.id));
 
@@ -237,7 +239,7 @@ export const USER_PARAM_KEYS = [
     "cols", "rows", "dotShape", "dotSize", "gap", "padding",
     "duration", "easing", "stagger", "direction", "floor", "seed",
     "weight", "density", "scale", "flipX", "flipY", "invert", "iconFilled",
-    "glowOn", "glow", "size", "bgRadius",
+    "glowOn", "glow", "size", "bgRadius", "text",
     ...COLOR_KEYS,
 ] as const;
 
@@ -305,8 +307,6 @@ export function clampConfig(c: Config): Config {
     let direction = c.direction;
     if (rhythm === "flyout" && c.kind !== "icon") rhythm = c.kind === "pattern" ? "wave" : "orbit";
     if (rhythm === "flyout" && !["right", "left", "up", "down"].includes(direction)) direction = "right";
-    const locked = { ...c, art, rhythm };
-    const lockGrid = isUsFlag(locked) || isRocket(locked) || isFlame(locked) || isPacman(locked);
     const forcedColors = fromSunset ? ROCKET_COLOR_STATE : {};
     const out = {
         ...c,
@@ -314,11 +314,11 @@ export function clampConfig(c: Config): Config {
         art,
         rhythm,
         direction,
-        cols: Math.round(cl(lockGrid ? 9 : c.cols, 3, 48)),
-        rows: Math.round(cl(lockGrid ? 9 : c.rows, 3, 48)),
+        cols: Math.round(cl(c.cols, 3, 48)),
+        rows: Math.round(cl(c.rows, 3, 48)),
         dotSize: cl(c.dotSize, 1, 16),
         gap: cl(c.gap, 0, 12),
-        duration: cl(c.duration, 0.2, 10),
+        duration: cl(c.duration, 0.2, 20),
         stagger: cl(c.stagger, 0, 1),
         floor: cl(c.floor, 0, 1),
         glow: cl(c.glow, 0.05, 1.5),
@@ -328,6 +328,7 @@ export function clampConfig(c: Config): Config {
         density: cl(c.density, 0, 1),
         scale: Math.round(cl(c.scale, 1, 8)),
         size: Math.round(cl(c.size ?? DEFAULT_PREVIEW_SIZE, 8, 512)),
+        text: typeof c.text === "string" ? c.text.slice(0, 80) : c.text,
         colors: (c.colors?.length ? c.colors : ["#ffffff"]).slice(0, 3),
         iconFilled: !!c.iconFilled,
     } as Config;
