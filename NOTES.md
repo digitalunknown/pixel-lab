@@ -10,6 +10,13 @@
 
 
 
+## v2.53 — Gallery smoothness (Peter t346u)
+- Compared with dotsengine.dev/examples (their shipped JS): one shared WebGL2 canvas, a fragment shader per card with an analytic gaussian halo, animation precomputed into frame textures, IntersectionObserver / visibility pausing, one rAF pump. We keep the Canvas2D + OffscreenCanvas-worker renderer (a WebGL port is a proposal, not shipped).
+- Measured (headless Chromium, 390×844 @3x, 4x CPU): the lag was scroll-time churn, not steady-state drawing. Each card entering view booted a worker + GPU canvas + React re-render (56 swaps per fling), costing ~3.4s of main thread per 6.4s fling and 35 frames >20ms.
+- Fixes (visuals identical; 71/71 stills byte-identical, models identical): (1) cards scrolling INTO view stay stills until scroll settles (`useScrolling`, 140ms idle); cards already live keep playing. (2) `marqueeTape` is cached per text (Marquee drew in 20.8ms/frame, now 0.9ms). (3) Fireworks halo builds its occupancy grid once per sample time (model build 178ms → 44ms). (4) `rasterStill` reuses the card's model (was built 3x per card) and Gallery stills are drawn from a queue (≤6ms per task) via `PixelImg smooth`. (5) With `smooth`, the still stays under a live canvas until the worker's first frame (no blank flash). (6) Gallery workers skip frame-gap telemetry (`init.stats:false`).
+- Tools: `tools/perf-v253-gallery.cjs` (load/idle/scroll/fling profile, worker CPU via CDP), `tools/bench-v253.cjs` (+`v253-bench-entry.ts`, per-example drawScene cost, MODES=B,A for ctx.filter vs shadowBlur), `tools/trace-v253.cjs`, `tools/ui-test-v253.cjs`.
+- Not shipped (proposals): worker pool / one shared worker, content-visibility on cards, WebGL2 shared canvas, 60fps cap on 120Hz screens, precomputed frame sheets, virtualised feed. Safari/iOS has no ctx.filter (disabled by default) so it takes the per-group shadowBlur glow path; not measurable here.
+
 ## v2.52 — Hex and Plus dot shapes (Peter t344u, t345u)
 - The Builder **Dot shape** picker (`controls-panel` → "Dot shape") now has six options: Square, Rounded, Round, Diamond, **Hex** and **Plus**. Each option has a small filled icon. Hex is a flat-top hexagon that fills the cell (square grid layout is unchanged). Plus is a + whose arms are one third of the cell.
 - Every renderer draws the new shapes from a shared helper (`app/src/lib/pixel/dot-shape.ts`): the live canvas and worker (via Path2D / `dotPathD`), PNG stills, glow layers, and all four exports (React, SVG+CSS, HTML, SwiftUI Path). Clock exports now honor the chosen shape too; the gallery clock itself stays square.

@@ -90,8 +90,8 @@ function sceneFromModel(cfg: Config, m: Model, w: number, h: number, scale: numb
 }
 
 /** Build everything that doesn't change from frame to frame. `pxW` = canvas width in device pixels. */
-export function buildScene(cfg: Config, pxW: number): Scene {
-    const m = buildModel(cfg);
+export function buildScene(cfg: Config, pxW: number, model?: Model): Scene {
+    const m = model ?? buildModel(cfg);
     const w = Math.max(1, Math.round(pxW));
     const scale = w / m.viewW;
     const h = Math.max(1, Math.round(m.viewH * scale));

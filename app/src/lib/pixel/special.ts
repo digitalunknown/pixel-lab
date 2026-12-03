@@ -1127,11 +1127,22 @@ export function fireworksHaloDots(cfg: Config, easing: Easing): SpecialDot[] {
             occ[gy][gx] = (t) => occStops(stops, t);
         }
     }
+    // haloDots asks for every (cell, t) pair; the occupancy grid only depends on t, so build it once per sample time
+    const grids = new Map<number, number[][]>();
+    const gridAt = (t: number) => {
+        let g = grids.get(t);
+        if (!g) {
+            g = occ.map((row) => row.map((fn) => fn(t)));
+            grids.set(t, g);
+        }
+        return g;
+    };
     return haloDots(cols, rows, easing, (gx, gy, t) => {
         let f = 0;
+        const grid = gridAt(t);
         for (let y = 0; y < rows; y++) {
             for (let x = 0; x < cols; x++) {
-                const o = occ[y][x](t);
+                const o = grid[y][x];
                 if (o < 0.04) continue;
                 const d = Math.hypot(gx - x, gy - y);
                 const launchCol = Math.abs(x - fwMx) < 0.51 && y > fwMy;

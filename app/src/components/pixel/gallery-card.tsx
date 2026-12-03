@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download01, Edit01, Save01 } from "@untitledui/icons";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { GalleryExportDialog } from "@/components/pixel/gallery-export-dialog";
-import { PixelImg, useInView, useLiveSlot } from "@/components/pixel/pixel-img";
+import { PixelImg, useInView, useLiveSlot, useScrolling } from "@/components/pixel/pixel-img";
 import type { GalleryExample } from "@/lib/pixel/catalog";
 import { withExportSize } from "@/lib/pixel/catalog";
 import { DEFAULT_PREVIEW_SIZE, viewCells } from "@/lib/pixel/presets";
@@ -26,7 +26,11 @@ export function GalleryCard({
     const ref = useRef<HTMLElement>(null);
     const well = useRef<HTMLDivElement>(null);
     const inView = useInView(ref, true, { threshold: 0.2, rootMargin: "64px" });
-    const live = useLiveSlot(inView);
+    // cards already playing keep playing while the page scrolls; a card scrolling INTO view stays a still until the scroll settles
+    const scrolling = useScrolling(inView);
+    const liveRef = useRef(false);
+    const live = useLiveSlot(inView && (liveRef.current || !scrolling));
+    liveRef.current = live;
     const [wellSize, setWellSize] = useState(0);
 
     useEffect(() => {
@@ -72,7 +76,7 @@ export function GalleryCard({
             className="flex flex-col gap-3 rounded-3xl bg-secondary p-3 sm:p-4"
         >
             <div ref={well} className="flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary sm:rounded-lg" data-testid="gallery-preview">
-                <PixelImg config={example.config} size={draw} animate={live} playSpecial stillPhase={example.stillPhase} dprCap={draw >= 72 ? 1 : 1.25} />
+                <PixelImg config={example.config} size={draw} animate={live} playSpecial smooth stillPhase={example.stillPhase} dprCap={draw >= 72 ? 1 : 1.25} />
             </div>
             <div className="flex items-center justify-between gap-2 px-1">
                 <h3 className="min-w-0 truncate text-sm font-medium text-primary" data-testid="gallery-card-title">{example.name}</h3>

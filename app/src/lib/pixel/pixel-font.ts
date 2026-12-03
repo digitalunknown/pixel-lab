@@ -124,14 +124,22 @@ export function normalizeMarqueeText(raw: string | undefined | null): string {
 }
 
 /** Lay out `text` plus a trailing gap; `on(x, y)` reads the looping tape (y is 0..6 in glyph space). */
-export function marqueeTape(text: string): { period: number; on: (x: number, y: number) => boolean } {
+type MarqueeTape = { period: number; on: (x: number, y: number) => boolean };
+// The live canvas asks for the tape once per cell group per frame (hundreds of times a frame), so lay the text out once per string.
+const TAPES = new Map<string, MarqueeTape>();
+export function marqueeTape(text: string): MarqueeTape {
+    const hit = TAPES.get(text);
+    if (hit) return hit;
     const laid = layoutLabel(normalizeMarqueeText(text) + TRAIL_GAP);
     const set = new Set(laid.cells.map((c) => `${c.x},${c.y}`));
     const period = Math.max(1, laid.cols);
-    return {
+    const tape: MarqueeTape = {
         period,
         on: (x, y) => set.has(`${((x % period) + period) % period},${y}`),
     };
+    if (TAPES.size >= 32) TAPES.delete(TAPES.keys().next().value as string);
+    TAPES.set(text, tape);
+    return tape;
 }
 
 /** 24-hour HH:MM:SS. Uses the 3×5 clock font so the strip stays tight at a 5px pitch. */

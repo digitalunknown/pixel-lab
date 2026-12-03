@@ -2,7 +2,7 @@ import { PreviewEngine } from "./canvas-engine";
 import type { Config } from "./types";
 
 export type ToWorker =
-    | { type: "init"; canvas: OffscreenCanvas }
+    | { type: "init"; canvas: OffscreenCanvas; /** Frame-gap telemetry for the Builder / perf tests. Gallery cards turn it off (nobody listens). Default on. */ stats?: boolean }
     | { type: "set"; seq: number; config: Config; pxW: number; dest?: { w: number; h: number } }
     | { type: "restart" }
     | { type: "visible"; visible: boolean };
@@ -43,7 +43,7 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
                 // frame-gap telemetry (the preview runs here, so main-thread rAF can't see it): flushed ~2x per second
                 let gaps: number[] = [];
                 let lastFlush = performance.now();
-                engine.onFrame((dt) => {
+                if (msg.stats !== false) engine.onFrame((dt) => {
                     gaps.push(Math.round(dt * 10) / 10);
                     const now = performance.now();
                     if (now - lastFlush > 500) {
