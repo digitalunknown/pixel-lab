@@ -1,5 +1,5 @@
 import { artsOfKind } from "./arts";
-import { DEFAULT_PREVIEW_SIZE, DENSITY, MAIN_LOADER_PRESETS, MORE_LOADER_PRESETS, applyLoaderPreset, clampConfig, kindDefaults, viewCells } from "./presets";
+import { DOT_SIZE, GAP, MAIN_LOADER_PRESETS, MORE_LOADER_PRESETS, applyLoaderPreset, clampConfig, kindDefaults, viewCells } from "./presets";
 import { isColorLocked } from "./special";
 import type { Config } from "./types";
 
@@ -42,10 +42,12 @@ export const BAKE_COLORS = {
 } as const;
 
 /**
- * CSS px per model cell, matching a default 9×9 artwork in the 96px Builder preview.
- * Gallery cards use this fixed pitch so a 3×3 loader stays tiny and a 21×21 pattern is larger.
+ * CSS px from cell centre to cell centre in the Gallery (and baked export / remix size).
+ * The visible dot keeps the model fill ratio (dot 6 / cell 8).
  */
-export const GALLERY_PITCH = DEFAULT_PREVIEW_SIZE / viewCells({ ...DENSITY, glow: 0 }).cellsX;
+export const GALLERY_PITCH = 4;
+export const GALLERY_DOT = GALLERY_PITCH * (DOT_SIZE / (DOT_SIZE + GAP)); // 3
+export const GALLERY_GAP = GALLERY_PITCH - GALLERY_DOT; // 1
 
 /** Natural CSS width of an artwork at the gallery pitch (glow reserve included). */
 export function galleryArtSize(c: Pick<Config, "cols" | "rows" | "dotSize" | "gap" | "padding" | "glow">): number {

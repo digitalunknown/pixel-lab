@@ -7,6 +7,13 @@
 - GitHub: private repo https://github.com/digitalunknown/pixel-lab (main). Vercel Git is not connected yet (Peter still needs to click Connect on the project Git settings).
 
 
+
+## v2.41 — rounder gallery cards, 4px pitch (Peter t323u, t324u, t325u)
+- Gallery card corners use the Untitled UI / Tailwind `rounded-3xl` token (24px / 1.5rem), up from `rounded-xl` (12px). Padding is unchanged (`p-3` / 12px on a phone, `sm:p-4` / 16px from `sm` up). The inner preview well is concentric: `rounded-xl` (12px) on a phone (24 − 12) and `sm:rounded-lg` (8px) on desktop (24 − 16). No custom radius CSS.
+- Gallery pitch is now a fixed 4 CSS px per cell, centre to centre (was ≈ 8.73 px, the 96px / 9×9 Builder preview). The model fill ratio is unchanged (dot 6 / cell 8), so each visible dot is 3 CSS px across with a 1 CSS px gap. Gallery canvases render at DPR 2, which lands on whole device pixels (8 px pitch, 6 px dots, 2 px gaps). Baked `config.size` follows the new pitch, so Export and Remix keep it. A 5×5 Orbit is 28px wide, a 3×3 Breathe or Dot is 20px, a 9×9 is 44px, a 21×21 is 92px.
+- Tests: tools/ui-test-v241.cjs (all passed, including concentric radii on desktop and phone, and Orbit's 4px-pitch size). Shots: /workspace/pixel-lab/review/v241/desktop-gallery.png, mobile-gallery.png, contact-sheet.png.
+- Deployed dpl_C8rRpU5iTA3Aybuwdhpo8rhX4YVR (production) -> https://pixel-lab-taupe.vercel.app  assets index-zc26YptQ.js / index-OUAJN0lT.css / preview-worker-CCMrczDY.js
+
 ## v2.40 — natural pitch, non-square grids, optional off dots (Peter t320u, t321u, t322u)
 - Gallery cards no longer scale the grid to fill the well. Dots use a fixed pitch that matches a default 9×9 artwork in the Builder's 96px preview (96 / 11 ≈ 8.73 CSS px per cell). A 3×3 loader is a tiny mark centered in a uniform card; a 21×21 pattern is larger, up to the well. `config.size` is baked to that natural width so Export and Remix keep the same pitch.
 - Baked grids can be non-square. Wide bars: Typing 9×3, Equalizer and Wave 9×5, Corner scan 9×5, Rain 15×7, Typewriter and Monitor 15×5, Aventador 13×7. Tall: DNA 7×15. Square for spinners, icons, Globe, and most scenes. Patterns stay square so they tile. The engine, canvas renderer, and all four export formats already treated `cols` and `rows` independently; Remix carries both, and Builder already had separate Columns and Rows sliders (Shape section).

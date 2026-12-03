@@ -67,10 +67,10 @@ export function GalleryCard({
             data-color={example.config.colors[0]}
             data-art-size={natural}
             data-show-off={example.config.showOff ? "1" : "0"}
-            className="flex flex-col gap-3 rounded-xl bg-secondary p-3 sm:p-4"
+            className="flex flex-col gap-3 rounded-3xl bg-secondary p-3 sm:p-4"
         >
-            <div ref={well} className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-primary" data-testid="gallery-preview">
-                <PixelImg config={example.config} size={draw} animate={live} playSpecial stillPhase={example.stillPhase} dprCap={draw <= 128 ? 2 : 1} />
+            <div ref={well} className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-primary sm:rounded-lg" data-testid="gallery-preview">
+                <PixelImg config={example.config} size={draw} animate={live} playSpecial stillPhase={example.stillPhase} dprCap={2} />
             </div>
             <div className="flex items-center justify-between gap-2">
                 <h3 className="min-w-0 truncate text-sm font-medium text-primary" data-testid="gallery-card-title">{example.name}</h3>
