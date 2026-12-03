@@ -13,7 +13,7 @@ const VIEWS = [
 export function AppHeader() {
     const location = useLocation();
     const navigate = useNavigate();
-    const view = location.pathname === "/builder" ? "builder" : "gallery";
+    const view = location.pathname.endsWith("/builder") ? "builder" : "gallery";
     const logoConfig: Config = useMemo(() => ({
         ...applyLoaderPreset(LOADER_PRESETS[0]),
         padding: 0.5,

@@ -1,0 +1,34 @@
+import { GALLERY_EXAMPLES, type GalleryExample } from "@/lib/pixel/catalog";
+
+/**
+ * Peter's picks for Pixel Lab Next (t353u), in his order. Any GALLERY_EXAMPLES id works here — the
+ * engine bakes configs generically — so changing the set is just editing this list.
+ * Name → id: Local time = more:clock, Lava lamp = more:lava (9×9), Sparkle = loader:sparkle (13×13),
+ * Typewriter = loader:type, Ripple = loader:pond.
+ */
+export const NEXT_IDS = [
+    "more:rocket",
+    "more:usflag",
+    "more:clock",
+    "more:lava",
+    "loader:sparkle",
+    "loader:heartbeat",
+    "loader:equalizer",
+    "loader:wave",
+    "loader:breathe",
+    "loader:rain",
+    "loader:type",
+    "loader:fireworks",
+    "loader:pond",
+    "loader:aventador",
+] as const;
+
+/** `?ids=all` (every old example, for scale tests) or `?ids=a,b` overrides the list. */
+export function nextExamples(search = typeof location !== "undefined" ? location.search : ""): GalleryExample[] {
+    const q = new URLSearchParams(search).get("ids");
+    if (q === "all") return GALLERY_EXAMPLES;
+    const ids = q ? q.split(",") : [...NEXT_IDS];
+    return ids.map((id) => GALLERY_EXAMPLES.find((e) => e.id === id)).filter((e): e is GalleryExample => !!e);
+}
+
+export const nextExampleById = (id: string) => GALLERY_EXAMPLES.find((e) => e.id === id);

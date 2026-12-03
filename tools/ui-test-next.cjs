@@ -1,0 +1,178 @@
+// Pixel Lab Next (rebuild-webgl branch) UI + behaviour test.
+// usage: node tools/ui-test-next.cjs <base-url ending in />   (GPU=0 to use software-canvas Chrome)
+const crypto = require("crypto");
+const { spawnSync } = require("child_process");
+const launch = require("./next-launch.cjs");
+const base = process.argv[2] || "http://127.0.0.1:4300/";
+const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador"];
+const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador"];
+let fails = 0;
+const ok = (c, name, extra = "") => { console.log(`${c ? "PASS" : "FAIL"} ${name}${extra ? "  " + extra : ""}`); if (!c) fails++; };
+const md5 = (b) => crypto.createHash("md5").update(b).digest("hex");
+
+async function gallery(eng) {
+  const b = await launch(eng);
+  for (const vp of [{ n: "desktop", w: 1440, h: 900, dpr: 2 }, { n: "iphone", w: 390, h: 844, dpr: 3, mobile: true }]) {
+    const ctx = await b.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: vp.dpr, hasTouch: !!vp.mobile, isMobile: eng === "chromium" ? !!vp.mobile : undefined });
+    const p = await ctx.newPage();
+    const errs = [];
+    p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(base, { waitUntil: "networkidle" });
+    await p.waitForTimeout(2000);
+    const tag = `[${eng} ${vp.n}]`;
+    const cards = await p.$$eval("[data-testid=gallery-card]", (cs) => cs.map((c) => ({ id: c.dataset.example, name: c.querySelector("[data-testid=gallery-card-title]").textContent })));
+    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly Peter's 14 examples, in his order`, cards.map((c) => c.name).join(", "));
+    ok(JSON.stringify(cards.map((c) => c.name)) === JSON.stringify(NAMES), `${tag} card names`);
+    const mode = await p.evaluate(() => window.__pixelNext.mode);
+    ok(mode === "webgl2", `${tag} shared WebGL2 renderer`, mode);
+    ok((await p.$$("[data-testid=gallery-card] canvas")).length === 14, `${tag} one plain 2D canvas per card (no per-card GL contexts/workers)`);
+    // one rAF loop, no cap: every visible card is drawn, offscreen ones are not
+    const s0 = await p.evaluate(() => window.__pixelNext.debugCards());
+    await p.waitForTimeout(1000);
+    const s1 = await p.evaluate(() => window.__pixelNext.debugCards());
+    const vis = s1.filter((c) => c.visible && s0.find((d) => d.id === c.id)?.visible);
+    const stalled = vis.filter((c) => c.draws <= s0.find((d) => d.id === c.id).draws && c.id !== "more:clock");
+    ok(vis.length >= (vp.n === "desktop" ? 12 : 3) && stalled.length === 0, `${tag} every visible card redraws (no cap)`, `visible ${vis.length}, stalled ${stalled.map((c) => c.id)}`);
+    const hidden = s1.filter((c) => !c.visible && !s0.find((d) => d.id === c.id)?.visible);
+    ok(hidden.every((c) => c.draws === s0.find((d) => d.id === c.id).draws), `${tag} off-screen cards are not drawn`, `${hidden.length} off-screen`);
+    // continuous scroll: cards stay live while moving, frame rate holds
+    const sc = await p.evaluate(async () => {
+      const g = document.querySelector("[data-testid=gallery]");
+      const el = g.scrollHeight > g.clientHeight + 1 ? g : document.scrollingElement;
+      el.scrollTop = 0;
+      const R = window.__pixelNext;
+      const samples = [];
+      const times = [];
+      let last = performance.now();
+      const t0 = last;
+      await new Promise((res) => {
+        const f = (t) => {
+          times.push(t - last); last = t;
+          el.scrollTop += 6;
+          if (times.length % 18 === 0) samples.push(R.debugCards());
+          if (t - t0 < 3000) requestAnimationFrame(f); else res();
+        };
+        requestAnimationFrame(f);
+      });
+      let missed = [];
+      for (let i = 1; i < samples.length; i++) for (const c of samples[i]) {
+        const prev = samples[i - 1].find((d) => d.id === c.id);
+        if (c.visible && prev.visible && c.baked && prev.baked && c.draws <= prev.draws && c.id !== "more:clock") missed.push(c.id);
+      }
+      const g2 = times.slice(2);
+      return { fps: +(g2.length / (g2.reduce((a, b) => a + b, 0) / 1000)).toFixed(1), over34: g2.filter((x) => x > 34).length, missed: [...new Set(missed)], scrolled: el.scrollTop };
+    });
+    ok(sc.missed.length === 0, `${tag} while scrolling, every on-screen card keeps animating`, JSON.stringify(sc));
+    if (eng === "chromium") ok(sc.fps >= 55 && sc.over34 <= 2, `${tag} scroll frame rate >= 55 fps, no long stalls`, JSON.stringify(sc));
+    // page visibility pauses the loop
+    const vis1 = await p.evaluate(async () => {
+      const R = window.__pixelNext;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise((r) => setTimeout(r, 100));
+      const a = R.stats.frames;
+      await new Promise((r) => setTimeout(r, 800));
+      const b2 = R.stats.frames;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise((r) => setTimeout(r, 500));
+      return { paused: b2 - a, resumed: R.stats.frames - b2 };
+    });
+    ok(vis1.paused === 0 && vis1.resumed > 5, `${tag} hidden page pauses the render loop, visible resumes`, JSON.stringify(vis1));
+    if (vp.n === "desktop") {
+      // chrome rules
+      const dark = await p.evaluate(() => document.documentElement.classList.contains("dark-mode"));
+      ok(dark, `${tag} dark-only chrome`);
+      const st = await p.$eval("[data-testid=gallery-card]", (c) => ({ r: getComputedStyle(c).borderRadius, well: c.querySelector("[data-testid=gallery-preview]").getBoundingClientRect().height }));
+      ok(st.r === "24px" && Math.round(st.well) === 176, `${tag} rounded-3xl card, h-44 well`, JSON.stringify(st));
+      const cols = await p.$$eval("[data-testid=gallery-card]", (cs) => new Set(cs.slice(0, 6).map((c) => Math.round(c.getBoundingClientRect().top))).size);
+      ok(cols <= 2, `${tag} multi-column grid on desktop`);
+      // open in builder
+      await p.click("[data-example='more:lava'] [data-testid=gallery-remix]");
+      await p.waitForURL(/builder\?example=more%3Alava|builder\?example=more:lava/);
+      ok(true, `${tag} card opens the Builder on that example`);
+    } else {
+      const xs = await p.$$eval("[data-testid=gallery-card]", (cs) => new Set(cs.map((c) => Math.round(c.getBoundingClientRect().left))).size);
+      ok(xs === 1, `${tag} one card per row on mobile`);
+      const hit = await p.$eval("[data-testid=gallery-remix]", (e) => e.getBoundingClientRect().height);
+      ok(hit >= 44, `${tag} >=44px hit target`, String(hit));
+    }
+    ok(errs.length === 0, `${tag} no page errors`, errs.join(" | "));
+    await ctx.close();
+  }
+  await b.close();
+}
+
+async function builder(eng) {
+  const b = await launch(eng);
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const tag = `[${eng} builder]`;
+  await p.goto(base + "builder?example=loader:heartbeat&t=0.5", { waitUntil: "networkidle" });
+  await p.waitForTimeout(1200);
+  const shot = async () => md5(await p.locator("[data-testid=stage]").screenshot());
+  const a = await shot();
+  ok(!!a, `${tag} preview renders`);
+  const step = async (label, fn) => { const before = await shot(); await fn(); await p.waitForTimeout(900); const after = await shot(); ok(before !== after, `${tag} ${label} changes the live preview`); };
+  await step("dot shape", async () => { await p.getByRole("button", { name: /Dot shape/ }).click(); await p.getByRole("option", { name: "Square" }).click(); });
+  await step("colour", async () => { await p.click("button[aria-label=blue]"); });
+  await step("speed", async () => { await p.getByRole("slider", { name: "Speed" }).focus(); for (let i = 0; i < 12; i++) await p.keyboard.press("ArrowRight"); });
+  await step("glow off", async () => { await p.getByRole("switch", { name: /Glow/ }).click({ force: true }); });
+  await step("example", async () => { await p.getByRole("button", { name: /Example/ }).click(); await p.getByRole("option", { name: "Aventador" }).click(); });
+  await b.close();
+}
+
+async function match(eng) {
+  const b = await launch(eng);
+  const p = await b.newPage({ viewport: { width: 520, height: 1400 }, deviceScaleFactor: 2 });
+  for (const q of ["t=0.5", "t=1.3", "t=1.3&renderer=2d"]) {
+    await p.goto(`${base}compare?${q}`, { waitUntil: "networkidle" });
+    await p.waitForTimeout(1500);
+    const res = await p.evaluate(() => [...document.querySelectorAll("[data-testid=compare-row]")].map((r) => {
+      const A = r.querySelector("[data-testid=old] canvas"), C = r.querySelector("[data-testid=new] canvas");
+      const aw = Math.round(A.getBoundingClientRect().width * devicePixelRatio), ah = Math.round(A.getBoundingClientRect().height * devicePixelRatio);
+      const ox = Math.floor((C.width - aw) / 2), oy = Math.floor((C.height - ah) / 2);
+      const w = Math.min(A.width, aw), h = Math.min(A.height, ah);
+      const a = A.getContext("2d").getImageData(0, 0, w, h).data, c = C.getContext("2d").getImageData(ox, oy, w, h).data;
+      let s = 0;
+      for (let i = 0; i < a.length; i += 4) s += (Math.abs(a[i] * a[i + 3] - c[i] * c[i + 3]) + Math.abs(a[i + 1] * a[i + 3] - c[i + 1] * c[i + 3]) + Math.abs(a[i + 2] * a[i + 3] - c[i + 2] * c[i + 3])) / (3 * 255);
+      return { id: r.dataset.example, d: +(s / (a.length / 4)).toFixed(2) };
+    }));
+    // clock: the old canvas was drawn at mount, the new one ticks — a changed second differs by design
+    const bad = res.filter((r) => r.d > (r.id === "more:clock" ? 14 : 10));
+    ok(res.length === 14 && bad.length === 0, `[${eng}] looks like v2.55 (mean abs diff/255 per example < 10) ${q}`, res.map((r) => `${r.id.split(":")[1]}=${r.d}`).join(" "));
+  }
+  await b.close();
+}
+
+async function classic() {
+  const b = await launch("chromium");
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.goto(base + "classic", { waitUntil: "networkidle" });
+  const n = await p.$$eval("[data-testid=gallery-card]", (c) => c.length);
+  ok(n >= 70, "[classic] the v2.55 gallery is still there for side-by-side comparison", String(n));
+  await b.close();
+}
+
+const play = (url, env, label) => {
+  const r = spawnSync("node", [__dirname + "/check-playing-next.cjs", url, "chromium,webkit"], { env: { ...process.env, ...env }, encoding: "utf8" });
+  const out = (r.stdout || "") + (r.stderr || "");
+  console.log(out.trim().split("\n").map((l) => "    " + l).join("\n"));
+  ok(r.status === 0, `pixel diffs: every on-screen card animates — ${label}`);
+};
+
+(async () => {
+  if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) await builder(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "gallery") { for (const eng of ["chromium", "webkit"]) await gallery(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  for (const eng of ["chromium", "webkit"]) await gallery(eng);
+  for (const eng of ["chromium", "webkit"]) await builder(eng);
+  for (const eng of ["chromium", "webkit"]) await match(eng);
+  await classic();
+  play(base, {}, "Peter's 14, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
+  play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "Peter's 14, scrolled 1200px");
+  play(base + "?ids=all", { VPS: "iphone,desktop,desktop-xl" }, "all 78 old examples (scale), top");
+  play(base + "?ids=all", { SCROLL: "2000", VPS: "iphone,desktop,desktop-xl" }, "all 78, scrolled 2000px");
+  play(base + "?ids=all", { SCROLL: "9000", VPS: "iphone,desktop,desktop-xl" }, "all 78, scrolled 9000px");
+  play(base + "?renderer=2d", { VPS: "iphone,desktop" }, "Canvas2D fallback (no WebGL2)");
+  console.log(fails ? `FAILED ${fails}` : "ALL PASSED");
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });
