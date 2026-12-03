@@ -1,5 +1,6 @@
 import { ART_BY_ID } from "./arts";
 import { RHYTHM_BY_ID } from "./rhythms";
+import { isDotShape } from "./dot-shape";
 import type { Config, Kind, Rhythm } from "./types";
 import { EARTH_COLOR_STATE, FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, isFlame, isLegacySunset, isPacman, isRocket, isUsFlag } from "./special";
 import { DEFAULT_MARQUEE_TEXT } from "./pixel-font";
@@ -341,6 +342,7 @@ export function clampConfig(c: Config): Config {
         text: typeof c.text === "string" ? c.text.slice(0, 80) : c.text,
         colors: (c.colors?.length ? c.colors : ["#ffffff"]).slice(0, 3),
         iconFilled: !!c.iconFilled,
+        dotShape: isDotShape(c.dotShape) ? c.dotShape : BASE.dotShape,
     } as Config;
     return withLockedColors(stripRetiredFields(out as unknown as Record<string, unknown>) as unknown as Config);
 }

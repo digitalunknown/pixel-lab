@@ -10,6 +10,15 @@
 
 
 
+## v2.52 — Hex and Plus dot shapes (Peter t344u, t345u)
+- The Builder **Dot shape** picker (`controls-panel` → "Dot shape") now has six options: Square, Rounded, Round, Diamond, **Hex** and **Plus**. Each option has a small filled icon. Hex is a flat-top hexagon that fills the cell (square grid layout is unchanged). Plus is a + whose arms are one third of the cell.
+- Every renderer draws the new shapes from a shared helper (`app/src/lib/pixel/dot-shape.ts`): the live canvas and worker (via Path2D / `dotPathD`), PNG stills, glow layers, and all four exports (React, SVG+CSS, HTML, SwiftUI Path). Clock exports now honor the chosen shape too; the gallery clock itself stays square.
+- Save, Remix and the library round-trip `dotShape`. `clampConfig` keeps hex and plus, and falls unknown/missing shapes back to the existing default (`round`). Old saves are unchanged. Gallery examples keep their baked shapes.
+- Chrome gallery perf (1440×900 DPR 2, 3s): unthrottled 60.6 fps, TaskDuration 63ms, no long tasks. At 4× CPU: 60.1 fps, TaskDuration 2346ms, no long tasks. Profile: review/v252/profile-v252-local.json.
+- Tests: tools/ui-test-v252.cjs (all passed), including node-side checks for hex/plus geometry, all four exports, clock exports, clamp/normalize, and unchanged gallery defaults, plus Builder picker / preview / Save / Remix. Sheet: /workspace/pixel-lab/review/v252/shapes.png (Halo + Checker, every shape, glow on/off, gallery 5px pitch and 12px pitch).
+- Deployed dpl_5aTmZ2kDFX71fUafGyKHUhdCyfSv (READY 9:27:53 AM America/Chicago) -> https://pixel-lab-taupe.vercel.app  assets index-_jyxFH4P.js / index-Cq7UlnqZ.css / preview-worker-KUflXXSE.js
+- Honest weak spots: at the 5px gallery pitch, Hex is close to Round and can be hard to tell apart on a thin ring; Plus stays more distinct. The difference is clear at a larger pitch. Glow around Plus is a soft rounded halo, not a plus-shaped bloom (same drop-shadow glow as the other shapes).
+
 ## v2.51 — beefed-up Plasma, halos on Flame/Fireworks/Heartbeat, 9×9 Earth and Weather (Peter t343u)
 - Plasma stays 9×9 and Pulse, but now fills the square: a hot ~3×3 core, a clearly visible 2-cell darker Pulse halo, and forking bolts that reach the grid edges. Overlapping bolts keep it from reading as a plain plus or T. Glow 1, floor 0, Export/Save/Remix unchanged except the new look.
 - Flame, Fireworks and Heartbeat now use the shared `haloDots` helper (`app/src/lib/pixel/halo.ts`). Flame gets an orange-red falloff around the teardrop, flickering tip and embers (embers kept). Fireworks gets a dim yellow falloff around the burst and crackle, plus a faint glow on the climbing launch dot. Heartbeat gets a red glow that swells at the peak of each beat. The bright shapes stay crisp on top of the halo.

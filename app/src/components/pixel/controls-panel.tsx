@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useState, type FC, type ReactNode, type SVGProps } from "react";
 import { Shuffle01 } from "@untitledui/icons";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Select } from "@/components/base/select/select";
@@ -37,11 +37,30 @@ const COLOR_MAPS: { id: ColorMap; label: string; hint: string }[] = [
     { id: "grid", label: "Across grid", hint: "Diagonal gradient, top-left → bottom-right." },
     { id: "scatter", label: "Scatter", hint: "Each dot gets one palette color at random (seeded)." },
 ];
-const SHAPES: { id: DotShape; label: string }[] = [
-    { id: "square", label: "Square" },
-    { id: "rounded", label: "Rounded" },
-    { id: "round", label: "Round" },
-    { id: "diamond", label: "Diamond" },
+
+const shapeIcon = (paths: ReactNode): FC<SVGProps<SVGSVGElement>> => {
+    const Icon = (props: SVGProps<SVGSVGElement>) => (
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" {...props}>
+            {paths}
+        </svg>
+    );
+    Icon.displayName = "ShapeIcon";
+    return Icon;
+};
+const SquareShapeIcon = shapeIcon(<rect x="2" y="2" width="12" height="12" />);
+const RoundedShapeIcon = shapeIcon(<rect x="2" y="2" width="12" height="12" rx="3" />);
+const RoundShapeIcon = shapeIcon(<circle cx="8" cy="8" r="6" />);
+const DiamondShapeIcon = shapeIcon(<polygon points="8,1.5 14.5,8 8,14.5 1.5,8" />);
+const HexShapeIcon = shapeIcon(<polygon points="4.5,2 11.5,2 15,8 11.5,14 4.5,14 1,8" />);
+const PlusShapeIcon = shapeIcon(<polygon points="6,1.5 10,1.5 10,6 14.5,6 14.5,10 10,10 10,14.5 6,14.5 6,10 1.5,10 1.5,6 6,6" />);
+
+const SHAPES: { id: DotShape; label: string; icon: FC<SVGProps<SVGSVGElement>> }[] = [
+    { id: "square", label: "Square", icon: SquareShapeIcon },
+    { id: "rounded", label: "Rounded", icon: RoundedShapeIcon },
+    { id: "round", label: "Round", icon: RoundShapeIcon },
+    { id: "diamond", label: "Diamond", icon: DiamondShapeIcon },
+    { id: "hex", label: "Hex", icon: HexShapeIcon },
+    { id: "plus", label: "Plus", icon: PlusShapeIcon },
 ];
 type PickerTab = Kind | "more";
 const PICKER_TABS: { id: PickerTab; label: string }[] = [
@@ -52,7 +71,7 @@ const PICKER_TABS: { id: PickerTab; label: string }[] = [
 ];
 const isMoreCfg = (cfg: Config) => isPacman(cfg) || isUsFlag(cfg) || isRocket(cfg) || isFlame(cfg);
 
-const Pick = <T extends string>({ label, value, items, onChange }: { label: string; value: T; items: { id: T; label: string }[]; onChange: (v: T) => void }) => (
+const Pick = <T extends string>({ label, value, items, onChange }: { label: string; value: T; items: { id: T; label: string; icon?: FC<SVGProps<SVGSVGElement>> }[]; onChange: (v: T) => void }) => (
     <div data-testid={`pick-${label.toLowerCase().replace(/\s+/g, "-")}`}>
         <Select size="sm" variant="pill" label={label} items={items} selectedKey={value} onSelectionChange={(k) => onChange(k as T)}>
             {(item) => <Select.Item {...item} />}

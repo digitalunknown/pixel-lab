@@ -1,5 +1,6 @@
 import { buildModel, glowAmount, round } from "./model";
 import { CLOCK_GAP, CLOCK_GLYPHS, CLOCK_H, CLOCK_W, formatClock, layoutClock } from "./pixel-font";
+import { dotElement, htmlDotElJs, reactDotJsx, swiftShapeBody } from "./dot-shape";
 import { glowPeak, glowRadius } from "./svg";
 import type { Config } from "./types";
 import type { ExportOptions } from "./export";
@@ -50,14 +51,13 @@ function litAt(d){
 
 export function exportClockReact(cfg: Config, o: ExportOptions): string {
     const comp = pascal(o.name);
-    const { viewW, viewH, dot, cell, pad, inset } = geom(cfg);
+    const { m, viewW, viewH, cell, pad, inset } = geom(cfg);
     const on = cfg.colors[0] ?? "#c8f000";
     const off = cfg.colorOff;
     const offA = cfg.showOff ? cfg.offOpacity : 0;
     const glow = glowAmount(cfg) > 0;
     const gR = n(glowRadius(cfg));
     const gPct = Math.round(glowPeak(cfg) * 100);
-    const r = n(dot / 2);
     return `import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 // Local-time display generated with pixel-lab. Updates every 250ms (24-hour HH:MM:SS).
@@ -99,7 +99,7 @@ export function ${comp}({ size = ${n(o.size)}, color = "${on}", className, style
                 const fill = isOn ? color : OFF;
                 const opacity = isOn ? 1 : OFF_A;
                 const glow = ${glow ? "true" : "false"} && isOn ? { filter: \`drop-shadow(0 0 ${gR}px color-mix(in srgb, \${color} ${gPct}%, transparent))\` } : undefined;
-                return <circle key={k} cx={p.x + ${r}} cy={p.y + ${r}} r={${r}} fill={fill} opacity={opacity} style={glow} />;
+                return ${reactDotJsx(cfg, m, false, "p.x", "p.y", "fill={fill} opacity={opacity} style={glow}")};
             })}
         </svg>
     );
@@ -110,14 +110,13 @@ export function ${comp}({ size = ${n(o.size)}, color = "${on}", className, style
 export function exportClockHtml(cfg: Config, o: ExportOptions): string {
     const tag = kebab(o.name);
     const cls = pascal(o.name);
-    const { viewW, viewH, dot, cell, pad, inset } = geom(cfg);
+    const { m, viewW, viewH, cell, pad, inset } = geom(cfg);
     const on = cfg.colors[0] ?? "#c8f000";
     const off = cfg.colorOff;
     const offA = cfg.showOff ? cfg.offOpacity : 0;
     const glow = glowAmount(cfg) > 0;
     const gR = n(glowRadius(cfg));
     const gPct = Math.round(glowPeak(cfg) * 100);
-    const r = n(dot / 2);
     return `<!-- Usage: <${tag} size="${n(o.size)}"></${tag}>
      Live local time (24-hour HH:MM:SS). Optional CSS: --pixel-on, --pixel-off -->
 <script>
@@ -127,14 +126,7 @@ const CLOCK_W=${CLOCK_W},CLOCK_H=${CLOCK_H},CLOCK_GAP=${CLOCK_GAP},COLS=${cfg.co
 const PAD=${n(pad)},INSET=${n(inset)},CELL=${n(cell)},SHOW_OFF=${cfg.showOff ? "true" : "false"},OFF_A=${n(offA)};
 ${LIT_AT_JS}
 function dotEl(p, fill, opacity){
-  const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
-  c.setAttribute("cx", String(p.x+${r}));
-  c.setAttribute("cy", String(p.y+${r}));
-  c.setAttribute("r","${r}");
-  c.setAttribute("fill", fill);
-  if(opacity<1) c.setAttribute("opacity", String(opacity));
-  ${glow ? `if(opacity>=1) c.setAttribute("style","filter:drop-shadow(0 0 ${gR}px color-mix(in srgb, "+fill+" ${gPct}%, transparent))");` : ""}
-  return c;
+  ${htmlDotElJs(cfg, m, { glow, gR, gPct })}
 }
 class ${cls} extends HTMLElement {
   static get observedAttributes(){return ["size"]}
@@ -183,7 +175,7 @@ customElements.define("${tag}", ${cls});
 }
 
 export function exportClockSvg(cfg: Config, o: ExportOptions): string {
-    const { viewW, viewH, dot, cell, pad, inset } = geom(cfg);
+    const { m, viewW, viewH, cell, pad, inset } = geom(cfg);
     const now = new Date();
     const on = cfg.colors[0] ?? "#c8f000";
     const off = cfg.colorOff;
@@ -191,12 +183,11 @@ export function exportClockSvg(cfg: Config, o: ExportOptions): string {
     const glow = glowAmount(cfg) > 0;
     const gR = n(glowRadius(cfg));
     const gPct = Math.round(glowPeak(cfg) * 100);
-    const r = n(dot / 2);
     const { cells, colon } = layoutClock(formatClock(now), cfg.cols, cfg.rows);
     const lit = new Set(cells.map((c) => `${c.x},${c.y}`));
     const col = new Set(colon.map((c) => `${c.x},${c.y}`));
     const dots: string[] = [];
-    const glowF = (fill: string) => (glow ? ` style="filter:drop-shadow(0 0 ${gR}px color-mix(in srgb,${fill} ${gPct}%,transparent))"` : "");
+    const glowF = (fill: string) => (glow ? `style="filter:drop-shadow(0 0 ${gR}px color-mix(in srgb,${fill} ${gPct}%,transparent))"` : "");
     for (let gy = 0; gy < cfg.rows; gy++) {
         for (let gx = 0; gx < cfg.cols; gx++) {
             const x = pad + gx * cell + inset;
@@ -206,8 +197,8 @@ export function exportClockSvg(cfg: Config, o: ExportOptions): string {
             if (!isLit && !isColon && !cfg.showOff) continue;
             const fill = isLit || isColon ? on : off;
             const op = isLit || isColon ? 1 : offA;
-            const cls = "";
-            dots.push(`  <circle cx="${n(x + dot / 2)}" cy="${n(y + dot / 2)}" r="${r}" fill="${fill}"${op < 1 ? ` opacity="${n(op)}"` : ""}${cls}${isLit || isColon ? glowF(on) : ""}/>`);
+            const extra = `${op < 1 ? `opacity="${n(op)}"` : ""} ${isLit || isColon ? glowF(on) : ""}`.trim();
+            dots.push("  " + dotElement(m, { x, y, fill }, false, extra));
         }
     }
     return `<?xml version="1.0" encoding="UTF-8"?>
@@ -306,7 +297,8 @@ ${glyphs}
     }
 
     private static func shape(_ x: Double, _ y: Double) -> Path {
-        Path(ellipseIn: CGRect(x: x, y: y, width: dotSize, height: dotSize))
+        let s = Self.dotSize
+${swiftShapeBody(cfg)}
     }
 
     var body: some View {

@@ -1,3 +1,4 @@
+import { dotElement } from "./dot-shape";
 import { buildModel, glowAmount, round } from "./model";
 import { EASING_CSS } from "./rhythms";
 import type { Config, Model } from "./types";
@@ -28,48 +29,7 @@ export function configId(cfg: Config): string {
     return "pxl-" + (h >>> 0).toString(36);
 }
 
-export function dotPathD(m: Model, pts: { x: number; y: number }[]): string {
-    const s = m.dotSize;
-    const r = s / 2;
-    const parts: string[] = [];
-    for (const p of pts) {
-        switch (m.cfg.dotShape) {
-            case "square":
-                parts.push(`M${n(p.x)} ${n(p.y)}h${n(s)}v${n(s)}h${n(-s)}z`);
-                break;
-            case "rounded": {
-                const c = m.cornerR;
-                const l = s - 2 * c;
-                parts.push(`M${n(p.x + c)} ${n(p.y)}h${n(l)}a${n(c)} ${n(c)} 0 0 1 ${n(c)} ${n(c)}v${n(l)}a${n(c)} ${n(c)} 0 0 1 ${n(-c)} ${n(c)}h${n(-l)}a${n(c)} ${n(c)} 0 0 1 ${n(-c)} ${n(-c)}v${n(-l)}a${n(c)} ${n(c)} 0 0 1 ${n(c)} ${n(-c)}z`);
-                break;
-            }
-            case "round":
-                parts.push(`M${n(p.x)} ${n(p.y + r)}a${n(r)} ${n(r)} 0 1 0 ${n(s)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-s)} 0z`);
-                break;
-            case "diamond":
-                parts.push(`M${n(p.x + r)} ${n(p.y)}L${n(p.x + s)} ${n(p.y + r)}L${n(p.x + r)} ${n(p.y + s)}L${n(p.x)} ${n(p.y + r)}z`);
-                break;
-        }
-    }
-    return parts.join("");
-}
-
-export function dotElement(m: Model, d: { x: number; y: number; p?: number; m?: number; fill?: string }, animated: boolean): string {
-    const s = m.dotSize;
-    const r = s / 2;
-    const style = animated ? ` class="d" style="--p:${d.p ?? 0}${d.m && d.m !== 1 ? `;--m:${d.m}` : ""}"` : "";
-    const fill = d.fill ? ` fill="${d.fill}"` : "";
-    switch (m.cfg.dotShape) {
-        case "square":
-            return `<rect x="${n(d.x)}" y="${n(d.y)}" width="${n(s)}" height="${n(s)}"${fill}${style}/>`;
-        case "rounded":
-            return `<rect x="${n(d.x)}" y="${n(d.y)}" width="${n(s)}" height="${n(s)}" rx="${n(m.cornerR)}"${fill}${style}/>`;
-        case "round":
-            return `<circle cx="${n(d.x + r)}" cy="${n(d.y + r)}" r="${n(r)}"${fill}${style}/>`;
-        case "diamond":
-            return `<polygon points="${n(d.x + r)},${n(d.y)} ${n(d.x + s)},${n(d.y + r)} ${n(d.x + r)},${n(d.y + s)} ${n(d.x)},${n(d.y + r)}"${fill}${style}/>`;
-    }
-}
+export { dotElement, dotPathD } from "./dot-shape";
 
 /** Brightness above the floor, 0..1: how "on" a cell is. Drives the optional glow only. */
 const lift = (o: number, floor: number) => (floor >= 1 ? 0 : Math.max(0, Math.min(1, (o - floor) / (1 - floor))));

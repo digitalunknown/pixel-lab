@@ -1,3 +1,4 @@
+import { reactDotJsx, swiftShapeBody } from "./dot-shape";
 import { dotElement, glowPeak, glowRadius, litGroups, svgParts, renderSvg } from "./svg";
 import { glowAmount, round } from "./model";
 import type { Config, Model } from "./types";
@@ -32,8 +33,6 @@ export function exportReact(cfg: Config, o: ExportOptions, model?: Model): strin
     const p = svgParts(cfg, { reducedMotion: o.reducedMotion }, model);
     const m = p.model;
     const animated = cfg.rhythm !== "none";
-    const S = n(m.dotSize);
-    const R = n(m.dotSize / 2);
     const row = (d: { x: number; y: number; fill?: string }) => `[${n(d.x)}, ${n(d.y)}${d.fill ? `, "${d.fill}"` : ""}]`;
     // Animated: [phase, speed, on colour | null, curve index, cells]. Cells sharing those live in
     // ONE animated <g> whose fill animates (the shapes inherit it): one animation per group instead of one per cell.
@@ -41,15 +40,7 @@ export function exportReact(cfg: Config, o: ExportOptions, model?: Model): strin
         ? litGroups(m).map((g) => `[${g.p}, ${g.m}, ${g.fill ? `"${g.fill}"` : "null"}, ${g.ci ?? 0}, ${g.overlay ? 1 : 0}, [${g.dots.map((d) => `[${n(d.x)}, ${n(d.y)}]`).join(", ")}]]`).join(",\n    ")
         : m.lit.map(row).join(", ");
     const offData = m.off.map((d) => `[${n(d.x)}, ${n(d.y)}]`).join(", ");
-    const shape = (fill: boolean): string => {
-        const f = fill ? " fill={fill}" : "";
-        switch (cfg.dotShape) {
-            case "square": return `<rect key={i} x={x} y={y} width={${S}} height={${S}}${f} />`;
-            case "rounded": return `<rect key={i} x={x} y={y} width={${S}} height={${S}} rx={${n(m.cornerR)}}${f} />`;
-            case "round": return `<circle key={i} cx={x + ${R}} cy={y + ${R}} r={${R}}${f} />`;
-            default: return `<polygon key={i} points={\`\${x + ${R}},\${y} \${x + ${S}},\${y + ${R}} \${x + ${R}},\${y + ${S}} \${x},\${y + ${R}}\`}${f} />`;
-        }
-    };
+    const shape = (fill: boolean): string => reactDotJsx(cfg, m, fill);
     const bg = p.bgRect ? `\n            ${p.bgRect}` : "";
     const offG = p.offOpen
         ? `\n            <g className="off" fill="${cfg.colorOff}"${cfg.offOpacity < 1 ? ` fillOpacity={${n(cfg.offOpacity)}}` : ""}>
@@ -174,21 +165,7 @@ export function exportSwift(cfg: Config, o: ExportOptions, model?: Model): strin
         : "";
     // Keyframes are dense (the smoothing is baked in), so interpolation is always linear — or held for "steps".
     const easeBody = ((cfg.easing === "steps" || cfg.rhythm === "flyout") && animated) ? "        return 0" : "        return x";
-    const shapeFn = (() => {
-        switch (cfg.dotShape) {
-            case "square": return `Path(CGRect(x: x, y: y, width: s, height: s))`;
-            case "rounded": return `Path(roundedRect: CGRect(x: x, y: y, width: s, height: s), cornerRadius: s * 0.28)`;
-            case "round": return `Path(ellipseIn: CGRect(x: x, y: y, width: s, height: s))`;
-            case "diamond": return `var p = Path()
-        p.move(to: CGPoint(x: x + s / 2, y: y))
-        p.addLine(to: CGPoint(x: x + s, y: y + s / 2))
-        p.addLine(to: CGPoint(x: x + s / 2, y: y + s))
-        p.addLine(to: CGPoint(x: x, y: y + s / 2))
-        p.closeSubpath()
-        return p`;
-        }
-    })();
-    const shapeBody = cfg.dotShape === "diamond" ? `        ${shapeFn}` : `        return ${shapeFn}`;
+    const shapeBody = swiftShapeBody(cfg);
     const glowAmt = glowAmount(cfg);
     const glow = n(glowRadius(cfg) * 2); // SwiftUI shadow radius = 2 x the gaussian sigma
     return `import SwiftUI
