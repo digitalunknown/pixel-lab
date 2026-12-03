@@ -43,11 +43,12 @@ export const BAKE_COLORS = {
 
 /**
  * CSS px from cell centre to cell centre in the Gallery (and baked export / remix size).
- * The visible dot keeps the model fill ratio (dot 6 / cell 8).
+ * The visible dot keeps the model fill ratio (dot 6 / cell 8): 3.75 CSS px dots, 1.25 CSS px gaps.
+ * At DPR 2 the cell pitch is a whole 10 device px; the 7.5 / 2.5 device-px split is the exact ratio.
  */
-export const GALLERY_PITCH = 4;
-export const GALLERY_DOT = GALLERY_PITCH * (DOT_SIZE / (DOT_SIZE + GAP)); // 3
-export const GALLERY_GAP = GALLERY_PITCH - GALLERY_DOT; // 1
+export const GALLERY_PITCH = 5;
+export const GALLERY_DOT = GALLERY_PITCH * (DOT_SIZE / (DOT_SIZE + GAP)); // 3.75
+export const GALLERY_GAP = GALLERY_PITCH - GALLERY_DOT; // 1.25
 
 /** Natural CSS width of an artwork at the gallery pitch (glow reserve included). */
 export function galleryArtSize(c: Pick<Config, "cols" | "rows" | "dotSize" | "gap" | "padding" | "glow">): number {

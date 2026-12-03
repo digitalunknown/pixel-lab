@@ -8,6 +8,12 @@
 
 
 
+
+## v2.42 — 5px gallery pitch (Peter t326u)
+- Gallery pitch is now 5 CSS px per cell, centre to centre (was 4). The model fill ratio is unchanged (dot 6 / cell 8), so each visible dot is 3.75 CSS px across with a 1.25 CSS px gap. At DPR 2 the cell pitch is a whole 10 device px; the dots and gaps land on 7.5 / 2.5 device px, which keeps the exact ratio rather than snapping to a 4/1 CSS split. Baked `config.size` follows, so Export and Remix keep it. A 5×5 Orbit is 35px wide, a 3×3 Breathe or Dot is 25px, a 9×9 is 55px, a 15-wide strip is 85px, a 21×21 is 115px. Card size, height and radii are unchanged.
+- Tests: tools/ui-test-v242.cjs (all passed). Shots: /workspace/pixel-lab/review/v242/desktop-gallery.png, mobile-gallery.png, contact-sheet.png.
+- Deployed dpl_955x7bntQEHziTFJccTKK1RoSoiu (production) -> https://pixel-lab-taupe.vercel.app  assets index-DqURPy5k.js / index-OUAJN0lT.css / preview-worker-CCMrczDY.js
+
 ## v2.41 — rounder gallery cards, 4px pitch (Peter t323u, t324u, t325u)
 - Gallery card corners use the Untitled UI / Tailwind `rounded-3xl` token (24px / 1.5rem), up from `rounded-xl` (12px). Padding is unchanged (`p-3` / 12px on a phone, `sm:p-4` / 16px from `sm` up). The inner preview well is concentric: `rounded-xl` (12px) on a phone (24 − 12) and `sm:rounded-lg` (8px) on desktop (24 − 16). No custom radius CSS.
 - Gallery pitch is now a fixed 4 CSS px per cell, centre to centre (was ≈ 8.73 px, the 96px / 9×9 Builder preview). The model fill ratio is unchanged (dot 6 / cell 8), so each visible dot is 3 CSS px across with a 1 CSS px gap. Gallery canvases render at DPR 2, which lands on whole device pixels (8 px pitch, 6 px dots, 2 px gaps). Baked `config.size` follows the new pitch, so Export and Remix keep it. A 5×5 Orbit is 28px wide, a 3×3 Breathe or Dot is 20px, a 9×9 is 44px, a 21×21 is 92px.
