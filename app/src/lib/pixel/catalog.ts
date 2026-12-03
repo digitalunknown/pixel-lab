@@ -1,7 +1,10 @@
 import { artsOfKind } from "./arts";
 import { DOT_SIZE, GAP, MAIN_LOADER_PRESETS, MORE_LOADER_PRESETS, applyLoaderPreset, clampConfig, kindDefaults, viewCells } from "./presets";
 import { isColorLocked } from "./special";
-import type { Config } from "./types";
+import { GRADIENT_PRESETS } from "./gradients";
+import type { ColorMap, Config } from "./types";
+
+const PULSE_PALETTE = GRADIENT_PRESETS.find((g) => g.id === "pulse")!;
 
 export type GalleryTab = "loader" | "icon" | "pattern" | "more";
 
@@ -69,6 +72,10 @@ type Bake = {
     showOff?: boolean;
     /** Override the gallery-wide 100% glow (e.g. a small, crisp thinking indicator). */
     glow?: number;
+    /** Full 2–3 colour palette. Used instead of `color` when a Builder gradient is baked in. */
+    colors?: string[];
+    colorOff?: string;
+    colorMap?: ColorMap;
 };
 
 /**
@@ -148,9 +155,9 @@ const BAKES: Record<string, Bake> = {
     "pattern:rings": { grid: 9, color: BAKE_COLORS.blue, duration: 3 },
     "pattern:crosshatch": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
     "more:marquee": { cols: 43, rows: 9, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
-    "more:clock": { cols: 41, rows: 9, color: BAKE_COLORS.lime, duration: 2, showOff: true },
+    "more:clock": { cols: 29, rows: 7, color: BAKE_COLORS.lime, duration: 2, showOff: true },
     "more:weather": { cols: 15, rows: 15, color: BAKE_COLORS.yellow, duration: 9, showOff: false },
-    "more:plasma": { cols: 15, rows: 15, color: "#c44cff", duration: 2.4, showOff: false },
+    "more:plasma": { cols: 15, rows: 15, duration: 2.4, showOff: false, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid" },
     "more:lava": { cols: 11, rows: 19, color: "#ff4a12", duration: 5, showOff: false },
     "more:globe": { grid: 17, duration: 8, showOff: false },
     "loader:think": { cols: 7, rows: 5, color: "#e8e8ee", duration: 1.5, showOff: false, glow: 0.4 },
@@ -179,7 +186,13 @@ function bake(id: string, base: Config): { config: Config; stillPhase?: number }
         next.rows = b.rows ?? b.grid ?? next.rows;
     }
     // Colour-locked scenes keep their palette; size, speed and off-dots still bake.
-    if (b.color && !isColorLocked(base)) next.colors = [b.color];
+    if (!isColorLocked(base)) {
+        if (b.colors?.length) {
+            next.colors = [...b.colors];
+            if (b.colorOff) next.colorOff = b.colorOff;
+            if (b.colorMap) next.colorMap = b.colorMap;
+        } else if (b.color) next.colors = [b.color];
+    }
     if (b.duration != null) next.duration = b.duration;
     if (b.showOff != null) next.showOff = b.showOff;
     else if (id.startsWith("icon:")) next.showOff = false;

@@ -29,18 +29,21 @@ function jsGlyphs(): string {
 
 const LIT_AT_JS = `function pad2(n){return String(n).padStart(2,"0")}
 function cellPos(gx,gy){return {x:PAD+gx*CELL+INSET,y:PAD+gy*CELL+INSET}}
+function glyphW(ch){return ch===":"||ch===" "?1:CLOCK_W}
 function litAt(d){
   const text=pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());
-  const ox=Math.floor((COLS-(text.length*(CLOCK_W+CLOCK_GAP)-CLOCK_GAP))/2);
+  let tw=0; for(let i=0;i<text.length;i++){tw+=glyphW(text[i]); if(i<text.length-1) tw+=CLOCK_GAP}
+  const ox=Math.floor((COLS-tw)/2);
   const oy=Math.floor((ROWS-CLOCK_H)/2);
   const out=[]; let x=0;
   for (const ch of text){
     const g=GLYPHS[ch]||GLYPHS["0"];
+    const gw=glyphW(ch);
     for(let row=0;row<CLOCK_H;row++){
       const bits=g[row]||0;
-      for(let col=0;col<CLOCK_W;col++) if(bits&(8>>col)) out.push(cellPos(ox+x+col,oy+row));
+      for(let col=0;col<gw;col++) if(bits&(4>>col)) out.push(cellPos(ox+x+col,oy+row));
     }
-    x+=CLOCK_W+CLOCK_GAP;
+    x+=gw+CLOCK_GAP;
   }
   return out;
 }`;
@@ -273,19 +276,27 @@ ${glyphs}
         let m = cal.component(.minute, from: date)
         let s = cal.component(.second, from: date)
         let text = String(format: "%02d:%02d:%02d", h, m, s)
-        let ox = (cols - (text.count * (fontW + fontGap) - fontGap)) / 2
+        func glyphW(_ ch: Character) -> Int { ch == ":" || ch == " " ? 1 : fontW }
+        var tw = 0
+        let chars = Array(text)
+        for (i, ch) in chars.enumerated() {
+            tw += glyphW(ch)
+            if i < chars.count - 1 { tw += fontGap }
+        }
+        let ox = (cols - tw) / 2
         let oy = (rows - fontH) / 2
         var out = Set<String>()
         var x = 0
         for ch in text {
             let g = glyphs[ch] ?? glyphs["0"] ?? []
+            let gw = glyphW(ch)
             for row in 0..<fontH {
                 let bits = row < g.count ? g[row] : 0
-                for col in 0..<fontW where bits & (8 >> col) != 0 {
+                for col in 0..<gw where bits & (4 >> col) != 0 {
                     out.insert("\\(ox + x + col),\\(oy + row)")
                 }
             }
-            x += fontW + fontGap
+            x += gw + fontGap
         }
         return out
     }

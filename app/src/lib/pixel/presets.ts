@@ -3,6 +3,10 @@ import { RHYTHM_BY_ID } from "./rhythms";
 import type { Config, Kind, Rhythm } from "./types";
 import { EARTH_COLOR_STATE, FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, isFlame, isLegacySunset, isPacman, isRocket, isUsFlag } from "./special";
 import { DEFAULT_MARQUEE_TEXT } from "./pixel-font";
+import { GRADIENT_PRESETS } from "./gradients";
+
+const PULSE_PALETTE = GRADIENT_PRESETS.find((g) => g.id === "pulse")!;
+
 
 /**
  * Shared default grid density for loaders, icons and patterns.
@@ -158,9 +162,9 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", cols: 9, rows: 9, ...ROCKET_COLOR_STATE }),
     L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", cols: 9, rows: 9, ...FLAME_COLOR_STATE }),
     L("marquee", "Marquee", "marquee", "marquee", { glow: 1, duration: 16, easing: "steps", showOff: true, cols: 43, rows: 9, colors: ["#ffd000"], colorOff: "#2a2a20", dotShape: "square", text: DEFAULT_MARQUEE_TEXT, stagger: 0, floor: 0 }),
-    L("clock", "Local time", "clock", "clock", { glow: 1, duration: 2, easing: "steps", showOff: true, cols: 41, rows: 9, colors: ["#c8f000"], colorOff: "#222818", dotShape: "square", stagger: 0, floor: 0 }),
+    L("clock", "Local time", "clock", "clock", { glow: 1, duration: 2, easing: "steps", showOff: true, cols: 29, rows: 7, colors: ["#c8f000"], colorOff: "#222818", dotShape: "square", stagger: 0, floor: 0 }),
     L("weather", "Weather", "weather", "weather", { glow: 1, duration: 9, showOff: false, cols: 15, rows: 15, colors: ["#ffd000"], colorOff: "#1a1e24", dotShape: "round" }),
-    L("plasma", "Plasma", "plasma", "plasma", { glow: 1, duration: 2.4, showOff: false, cols: 15, rows: 15, colors: ["#c44cff"], colorOff: "#14081c", dotShape: "round" }),
+    L("plasma", "Plasma", "plasma", "plasma", { glow: 1, duration: 2.4, showOff: false, cols: 15, rows: 15, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid", dotShape: "round" }),
     L("lava", "Lava lamp", "lava", "lava", { glow: 1, duration: 5, showOff: false, cols: 11, rows: 19, colors: ["#ff4a12"], colorOff: "#1a0808", dotShape: "round" }),
     L("globe", "Earth", "globe", "globe", { glow: 0.7, duration: 8, stagger: 0, direction: "right", floor: 0, easing: "linear", dotShape: "round", cols: 17, rows: 17, ...EARTH_COLOR_STATE }),
 ];

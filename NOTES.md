@@ -10,6 +10,14 @@
 
 
 
+## v2.46 — Plasma lightning + Pulse gradient, tight 3×5 clock (Peter t335u, t336u)
+- Plasma is redrawn as a crackling orb instead of a rotating star. A bright core holds the centre; jagged, branching tendrils flicker irregularly and fork out to a faint glass rim; tendril tips jump from frame to frame; short-lived arcs flash and die. It stays 15×15 at 100% glow, and is much brighter than the v2.45 version.
+- Colour is the Builder **Pulse** gradient (`#f92edc` → `#811fee` → `#001af5`, off `#3a2458`). Mapping is along the tendril from core to tip (radial distance from the centre): hot pink at the core, violet mid-bolt, electric blue at the tips and glass. Pulse was the pick because it is the existing purple-pink-blue electric palette and reads as plasma without inventing a new one. Export, Save and Remix carry the full three-colour palette.
+- Local time uses a 3×5 digit font (every digit is exactly 3 columns) with 1-column gaps and single-dot colons (one dot for each pip, not a 2×2 or tall block). The strip is a tight 29×7 (27 columns of HH:MM:SS plus 1 column of margin on each side, 1 row of margin above and below), centred. React / HTML / SwiftUI exports tick live; the SVG is still a still of the time at export. Save and Remix keep 29×7.
+- Chrome gallery perf (1440×900 DPR 2, 3s): unthrottled 60.4 fps, TaskDuration 39ms, no long tasks. At 4× CPU: 60.1 fps, TaskDuration 817ms, no long tasks. Profile: review/v246/profile-v246-local.json.
+- Tests: tools/ui-test-v246.cjs (all passed). Shots: /workspace/pixel-lab/review/v246/plasma-frames.png, time-frames.png, desktop-gallery.png, mobile-gallery.png.
+- Deployed dpl_Ao62frMVwbTTgsjoLfaq39NMnz3e (production) -> https://pixel-lab-taupe.vercel.app  assets index-Di0mJenc.js / index-Cq7UlnqZ.css / preview-worker-BKZYgRY5.js
+
 ## v2.45 — overnight batch (Peter t334u): typography, smaller More scenes, new arts, Earth, seconds, perf
 - Pac-Man, US Flag, Rocket and Flame are back to the v2.43 9×9-era size. Pac-Man keeps the v2.44 travel fix (the ghost fully exits before the loop, no pellets behind it). Flame is a connected 9×9 teardrop: the body never sprouts side arms, a single tip cell flickers on and off to change height, and the ember tracks are unchanged.
 - 5×7 font glyphs were checked by eye (A–Z, 0–9). C, G and S are properly open-sided; Y is a standard Y; O is a closed O. A phase/stop bug that could drop a column (so O read as C, and "YORK" as "YCRK") is fixed: the live marquee samples the tape the same way as the clock, and stops now start each column on time. Atlas: review/v245/font-atlas.png. "NEW YORK" and "TOKYO" read correctly. The clock uses a compact 4×7 digit font so HH:MM:SS fits a 41×9 strip at the 5px pitch (205–215px including glow reserve) on both a ~390px phone and a desktop 4-col well (~234px). Colons stay on (seconds already tick).

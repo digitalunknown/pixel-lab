@@ -1,6 +1,7 @@
 import type { Config, Easing, Stop } from "./types";
 import type { SpecialDot } from "./special";
 import { hash } from "./rand";
+import { GRADIENT_PRESETS } from "./gradients";
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -133,48 +134,188 @@ export function weatherDots(cfg: Config, easing: Easing): SpecialDot[] {
 }
 
 // ---------- Plasma orb ----------
-export const PLASMA_CORE = "#f4e9ff";
-export const PLASMA_MID = "#c44cff";
-export const PLASMA_EDGE = "#6ea8ff";
+/** Builder "Pulse" palette: hot pink core → violet mid → electric blue tips. */
+export const PLASMA_PALETTE = GRADIENT_PRESETS.find((g) => g.id === "pulse")!;
 
+const mixHex = (a: string, b: string, t: number) => {
+    const hx = (c: string): [number, number, number] => {
+        const m = /^#?([0-9a-f]{6})$/i.exec(c.trim());
+        if (!m) return [255, 255, 255];
+        const v = parseInt(m[1], 16);
+        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    };
+    const A = hx(a), B = hx(b);
+    const M = A.map((v, i) => Math.round(v + (B[i] - v) * t));
+    return "#" + M.map((v) => v.toString(16).padStart(2, "0")).join("");
+};
+
+const plasmaAt = (colors: string[], t: number): string => {
+    if (!colors.length) return "#ffffff";
+    if (colors.length === 1) return colors[0];
+    const x = Math.min(1, Math.max(0, t)) * (colors.length - 1);
+    const i = Math.min(colors.length - 2, Math.floor(x));
+    return mixHex(colors[i], colors[i + 1], x - i);
+};
+
+type Bolt = { t0: number; dur: number; ang: number; seed: number; forks: number };
+type Seg = [number, number, number, number];
+
+const PLASMA_BOLTS: Bolt[] = [
+    { t0: 0.00, dur: 0.22, ang: 0.35, seed: 11, forks: 2 },
+    { t0: 0.08, dur: 0.16, ang: 2.15, seed: 23, forks: 1 },
+    { t0: 0.14, dur: 0.20, ang: 4.05, seed: 37, forks: 2 },
+    { t0: 0.22, dur: 0.13, ang: 5.40, seed: 41, forks: 1 },
+    { t0: 0.28, dur: 0.24, ang: 1.10, seed: 53, forks: 2 },
+    { t0: 0.36, dur: 0.15, ang: 3.30, seed: 67, forks: 1 },
+    { t0: 0.42, dur: 0.18, ang: 5.90, seed: 71, forks: 2 },
+    { t0: 0.51, dur: 0.21, ang: 2.70, seed: 83, forks: 1 },
+    { t0: 0.58, dur: 0.14, ang: 0.80, seed: 97, forks: 1 },
+    { t0: 0.64, dur: 0.23, ang: 4.60, seed: 13, forks: 2 },
+    { t0: 0.73, dur: 0.17, ang: 1.85, seed: 29, forks: 1 },
+    { t0: 0.79, dur: 0.19, ang: 3.85, seed: 47, forks: 2 },
+    { t0: 0.86, dur: 0.15, ang: 0.10, seed: 59, forks: 1 },
+    { t0: 0.92, dur: 0.22, ang: 2.40, seed: 73, forks: 2 },
+];
+
+const PLASMA_ARCS: Bolt[] = [
+    { t0: 0.05, dur: 0.07, ang: 1.45, seed: 101, forks: 0 },
+    { t0: 0.19, dur: 0.06, ang: 3.05, seed: 103, forks: 0 },
+    { t0: 0.33, dur: 0.08, ang: 5.15, seed: 107, forks: 0 },
+    { t0: 0.47, dur: 0.06, ang: 0.55, seed: 109, forks: 0 },
+    { t0: 0.61, dur: 0.07, ang: 2.95, seed: 113, forks: 0 },
+    { t0: 0.77, dur: 0.06, ang: 4.85, seed: 127, forks: 0 },
+    { t0: 0.89, dur: 0.08, ang: 1.05, seed: 131, forks: 0 },
+];
+
+function distSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+    const vx = bx - ax, vy = by - ay;
+    const l2 = vx * vx + vy * vy || 1;
+    const u = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+    return Math.hypot(px - (ax + u * vx), py - (ay + u * vy));
+}
+
+function boltEnvelope(t: number, t0: number, dur: number, seed: number): number {
+    const u = ((t - t0) % 1 + 1) % 1;
+    if (u >= dur) return 0;
+    const x = u / dur;
+    const atk = 0.14, rel = 0.28;
+    let env = 1;
+    if (x < atk) env = x / atk;
+    else if (x > 1 - rel) env = (1 - x) / rel;
+    const n = 18;
+    const f = t * n + seed * 0.13;
+    const i = Math.floor(f);
+    const a = hash(i, seed, 3) > 0.22 ? 1 : 0.18;
+    const b = hash(i + 1, seed, 3) > 0.22 ? 1 : 0.18;
+    const w = f - i;
+    const s = w * w * (3 - 2 * w);
+    return env * (a * (1 - s) + b * s);
+}
+
+function clampInOrb(cx: number, cy: number, R: number, x: number, y: number): [number, number] {
+    const dx = x - cx, dy = y - cy;
+    const r = Math.hypot(dx, dy);
+    if (r <= R || r < 1e-6) return [x, y];
+    const k = R / r;
+    return [cx + dx * k, cy + dy * k];
+}
+
+function boltSegments(cx: number, cy: number, R: number, ang: number, seed: number, t: number, forks: number, short: boolean): Seg[] {
+    const hop = Math.floor(t * 14 + seed * 3);
+    const endAng = ang + (hash(hop, seed, 1) - 0.5) * (short ? 0.55 : 1.05);
+    const endR = R * (short ? 0.72 + 0.2 * hash(hop, seed, 2) : 0.88 + 0.12 * hash(hop, seed, 2));
+    const startR = R * (short ? 0.42 : 0.12);
+    let sx = cx + Math.cos(ang) * startR;
+    let sy = cy + Math.sin(ang) * startR;
+    let ex = cx + Math.cos(endAng) * endR;
+    let ey = cy + Math.sin(endAng) * endR;
+    [sx, sy] = clampInOrb(cx, cy, R, sx, sy);
+    [ex, ey] = clampInOrb(cx, cy, R, ex, ey);
+    const nMid = short ? 1 : 3;
+    const pts: [number, number][] = [[sx, sy]];
+    for (let i = 1; i <= nMid; i++) {
+        const u = i / (nMid + 1);
+        let x = sx + (ex - sx) * u;
+        let y = sy + (ey - sy) * u;
+        const px = -(ey - sy), py = ex - sx;
+        const plen = Math.hypot(px, py) || 1;
+        const amp = R * (short ? 0.14 : 0.28) * (0.45 + 0.55 * Math.sin(u * Math.PI));
+        const jag = (hash(hop, seed, 10 + i) - 0.5) * 2 * amp;
+        x += (px / plen) * jag;
+        y += (py / plen) * jag;
+        [x, y] = clampInOrb(cx, cy, R * 0.98, x, y);
+        pts.push([x, y]);
+    }
+    pts.push([ex, ey]);
+    const segs: Seg[] = [];
+    for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
+    for (let f = 0; f < forks; f++) {
+        const srcI = Math.min(1 + (f % Math.max(1, pts.length - 2)), pts.length - 2);
+        const [fx, fy] = pts[srcI];
+        const forkAng = endAng + (f % 2 === 0 ? 1 : -1) * (0.55 + 0.5 * hash(hop, seed, 20 + f));
+        const forkLen = R * (0.32 + 0.28 * hash(hop, seed, 30 + f));
+        let [tex, tey] = clampInOrb(cx, cy, R, fx + Math.cos(forkAng) * forkLen, fy + Math.sin(forkAng) * forkLen);
+        let mx = (fx + tex) / 2, my = (fy + tey) / 2;
+        const fpx = -(tey - fy), fpy = tex - fx;
+        const fl = Math.hypot(fpx, fpy) || 1;
+        const fj = (hash(hop, seed, 40 + f) - 0.5) * R * 0.2;
+        [mx, my] = clampInOrb(cx, cy, R * 0.98, mx + (fpx / fl) * fj, my + (fpy / fl) * fj);
+        segs.push([fx, fy, mx, my], [mx, my, tex, tey]);
+    }
+    return segs;
+}
+
+function lineOcc(gx: number, gy: number, segs: Seg[], R: number, r: number, env: number, fat: number): number {
+    if (env < 0.04 || !segs.length) return 0;
+    let dmin = 9;
+    for (const s of segs) dmin = Math.min(dmin, distSeg(gx, gy, s[0], s[1], s[2], s[3]));
+    const width = fat * (0.62 - 0.18 * Math.min(1, r / Math.max(0.001, R)));
+    return Math.max(0, 1 - dmin / Math.max(0.2, width)) * env;
+}
+
+/**
+ * Crackling plasma orb: a bright core, jagged branching tendrils whose tips jump,
+ * short-lived arcs, and a faint glass rim. Colour follows the baked Pulse gradient
+ * from the core (pink) out to the tip (electric blue).
+ */
 export function plasmaDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
+    const pal = cfg.colors?.length ? cfg.colors : PLASMA_PALETTE.colors;
     const cx = (cols - 1) / 2, cy = (rows - 1) / 2;
-    const R = Math.min(cx, cy);
+    const R = Math.min(cx, cy) - 0.05;
     const out: SpecialDot[] = [];
-    const bolts = 6;
     for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
             const dx = gx - cx, dy = gy - cy;
             const r = Math.hypot(dx, dy);
             if (r > R + 0.35) continue;
-            const ang = Math.atan2(dy, dx);
-            const core = Math.max(0, 1 - r / (R * 0.38));
             const oAt = (t: number) => {
-                let o = core * (0.75 + 0.25 * Math.sin(t * TAU * 2));
-                for (let b = 0; b < bolts; b++) {
-                    const base = (b / bolts) * TAU;
-                    const wobble = 0.35 * Math.sin(t * TAU * 3 + b * 1.7) + 0.2 * Math.sin(t * TAU * 7 + b);
-                    const boltAng = base + wobble;
-                    let da = ang - boltAng;
-                    while (da > Math.PI) da -= TAU;
-                    while (da < -Math.PI) da += TAU;
-                    const crackle = 0.5 + 0.5 * Math.sin(t * TAU * (8 + b) + hash(b, 2, 4) * TAU);
-                    const width = 0.16 + 0.08 * crackle;
-                    const along = r / R;
-                    const envelope = along < 0.2 ? along / 0.2 : Math.max(0, 1 - (along - 0.2) / 0.85);
-                    const line = Math.max(0, 1 - Math.abs(da) / width) * envelope * crackle;
-                    o = Math.max(o, line);
+                let o = 0;
+                const coreR = R * 0.3;
+                if (r <= coreR) {
+                    const fall = 1 - r / coreR;
+                    const pulse = 0.9 + 0.1 * Math.sin(t * TAU * 2.2);
+                    o = Math.max(o, (0.78 + 0.22 * fall) * pulse);
                 }
-                // faint halo at the rim
-                if (Math.abs(r - R) < 0.7) o = Math.max(o, 0.12);
-                return o;
+                if (Math.abs(r - R) <= 0.62 && r <= R + 0.2) o = Math.max(o, 0.28);
+                for (const b of PLASMA_BOLTS) {
+                    const env = boltEnvelope(t, b.t0, b.dur, b.seed);
+                    if (env < 0.04) continue;
+                    o = Math.max(o, lineOcc(gx, gy, boltSegments(cx, cy, R, b.ang, b.seed, t, b.forks, false), R, r, env, 1));
+                }
+                for (const a of PLASMA_ARCS) {
+                    const env = boltEnvelope(t, a.t0, a.dur, a.seed);
+                    if (env < 0.04) continue;
+                    o = Math.max(o, lineOcc(gx, gy, boltSegments(cx, cy, R, a.ang, a.seed, t, 0, true), R, r, env, 0.85));
+                }
+                return Math.min(1, o);
             };
-            const fill = r < R * 0.35 ? PLASMA_CORE : r < R * 0.7 ? PLASMA_MID : PLASMA_EDGE;
-            out.push({ gx, gy, fill, overlay: true, p: 0, stops: sampleCurve(oAt, easing, 32) });
+            // Gradient along the tendril: 0 at the core, 1 at the glass edge.
+            const fill = plasmaAt(pal, Math.min(1, r / Math.max(0.001, R)));
+            out.push({ gx, gy, fill, overlay: true, p: 0, stops: sampleCurve(oAt, easing, 48) });
         }
     }
-    return out;
+    return out.filter((d) => d.stops.some((s) => s.o > 0.05));
 }
 
 // ---------- Lava lamp ----------
