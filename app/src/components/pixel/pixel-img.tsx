@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { buildScene, drawScene } from "@/lib/pixel/canvas-scene";
 import { PreviewEngine } from "@/lib/pixel/canvas-engine";
+import type { ToWorker } from "@/lib/pixel/preview-worker";
 import { acquireLiveSlot, sharedCancel, sharedSchedule } from "@/lib/pixel/live-loop";
 import { buildModel } from "@/lib/pixel/model";
 import { isFlame, isRocket, isUsFlag } from "@/lib/pixel/special";
@@ -99,34 +100,58 @@ function rasterStill(config: Config, cssW: number, dpr: number, stillPhase = 0.3
     return built;
 }
 
-/** A tiny main-thread canvas preview. Used only for the few thumbs that are actually playing (selected motion, hover, logo). */
+/** A live canvas preview. Plays in a worker (OffscreenCanvas) so a row of glowing Gallery cards does not stall the main thread. Falls back to the shared main-thread rAF loop. */
 function LivePixelCanvas({ config, width, height, className, restartKey, dprCap }: { config: Config; width: number; height: number; className?: string; restartKey?: number; dprCap?: number }) {
     const ref = useRef<HTMLCanvasElement>(null);
     const key = configKey(config);
     useEffect(() => {
         const canvas = ref.current;
         if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, dprCap ?? 2);
+        const pxW = Math.max(1, Math.round(width * dpr));
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        canvas.setAttribute("data-live", "1");
+        const onVisible = (set: (v: boolean) => void) => {
+            const io = new IntersectionObserver((es) => set(es[es.length - 1].isIntersecting && document.visibilityState !== "hidden"), { rootMargin: "32px" });
+            io.observe(canvas);
+            const vis = () => set(document.visibilityState !== "hidden");
+            document.addEventListener("visibilitychange", vis);
+            return () => {
+                io.disconnect();
+                document.removeEventListener("visibilitychange", vis);
+            };
+        };
+        const canWorker = typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in canvas && !new URLSearchParams(location.search).has("nocanvasworker");
+        if (canWorker) {
+            try {
+                const worker = new Worker(new URL("../../lib/pixel/preview-worker.ts", import.meta.url), { type: "module" });
+                const off = canvas.transferControlToOffscreen();
+                const post = (m: ToWorker, t?: Transferable[]) => worker.postMessage(m, t ?? []);
+                post({ type: "init", canvas: off }, [off]);
+                post({ type: "set", seq: 1, config, pxW });
+                canvas.setAttribute("data-engine", "worker");
+                const stop = onVisible((v) => post({ type: "visible", visible: v }));
+                return () => {
+                    stop();
+                    worker.terminate();
+                };
+            } catch {
+                /* fall through to the main-thread engine */
+            }
+        }
         const eng = new PreviewEngine(
             canvas,
             () => performance.now(),
             sharedSchedule,
             sharedCancel,
         );
-        const dpr = Math.min(window.devicePixelRatio || 1, dprCap ?? 2);
-        const pxW = Math.max(1, Math.round(width * dpr));
         const r = eng.set(config, pxW);
-        canvas.style.width = `${width}px`;
-        canvas.style.height = `${height}px`;
         canvas.setAttribute("data-px", `${r.w}x${r.h}`);
         canvas.setAttribute("data-engine", "main");
-        canvas.setAttribute("data-live", "1");
-        const io = new IntersectionObserver((es) => eng.setVisible(es[es.length - 1].isIntersecting && document.visibilityState !== "hidden"), { rootMargin: "32px" });
-        io.observe(canvas);
-        const vis = () => eng.setVisible(document.visibilityState !== "hidden");
-        document.addEventListener("visibilitychange", vis);
+        const stop = onVisible((v) => eng.setVisible(v));
         return () => {
-            io.disconnect();
-            document.removeEventListener("visibilitychange", vis);
+            stop();
             eng.destroy();
         };
         // config is captured via `key`

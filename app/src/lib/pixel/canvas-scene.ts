@@ -6,7 +6,7 @@
 import { buildModel, glowAmount, patternTilePhase, tileGridMetrics } from "./model";
 import { dotPathD, glowPeak, glowRadius } from "./svg";
 import type { Config, Model, Stop } from "./types";
-import { clockGroupOn, isClock, isMarquee } from "./text-arts";
+import { clockGroupOn, isClock, isMarquee, marqueeCellOn } from "./text-arts";
 
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -178,12 +178,16 @@ export function opacityAt(stops: Model["stops"], easing: Config["easing"], u: nu
 export function groupOpacity(s: Scene, g: { p: number; m: number; stops?: Stop[]; dots?: { cx: number; cy: number }[] }, T: number): number {
     if (!s.animated) return 1;
     const cfg = s.model.cfg;
-    if (isClock(cfg) && g.dots && g.dots.length) {
+    if (g.dots && g.dots.length) {
         const m = s.model;
         const d = g.dots[0];
         const gx = Math.round((d.cx - m.dotSize / 2 - m.padPx - m.inset) / m.cell);
         const gy = Math.round((d.cy - m.dotSize / 2 - m.padPx - m.inset) / m.cell);
-        return clockGroupOn(cfg, gx, gy) ? 1 : 0;
+        if (isClock(cfg)) return clockGroupOn(cfg, gx, gy) ? 1 : 0;
+        if (isMarquee(cfg)) {
+            const u = s.dur > 0 ? (((T / s.dur) % 1) + 1) % 1 : 0;
+            return marqueeCellOn(cfg, gx, gy, u) ? 1 : 0;
+        }
     }
     let u = T / (s.dur * g.m) - g.p;
     u -= Math.floor(u);
@@ -193,13 +197,22 @@ export function groupOpacity(s: Scene, g: { p: number; m: number; stops?: Stop[]
 
 const css = (c: [number, number, number, number]) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${c[3]})`;
 
+// One reusable glow canvas, grown to the largest size seen in this JS realm
+// (main thread or a worker). Shared rAF draws cards sequentially, so they can
+// all share it; we must not realloc on every size change or each card in a
+// mixed-size gallery would allocate a new canvas every frame.
 let glowLayer: AnyCanvas | null = null;
 const getGlowLayer = (w: number, h: number): AnyCanvas => {
-    if (!glowLayer || glowLayer.width !== w || glowLayer.height !== h) glowLayer = makeCanvas(w, h);
+    if (!glowLayer || glowLayer.width < w || glowLayer.height < h) {
+        const nw = Math.max(w, glowLayer?.width ?? 0);
+        const nh = Math.max(h, glowLayer?.height ?? 0);
+        glowLayer = makeCanvas(nw, nh);
+    }
     return glowLayer;
 };
 
-const LARGE_GLOW = 512 * 512;
+/** Draw the glow pass at half resolution so the blur is cheap enough for a gallery of live cards. */
+const GLOW_DOWN = 0.5;
 
 /** Draw one frame of the loop at time T (seconds since the start of the loop). */
 export function drawScene(ctx: Ctx, s: Scene, T: number) {
@@ -220,14 +233,18 @@ export function drawScene(ctx: Ctx, s: Scene, T: number) {
         ctx.fillStyle = css(blend(s, s.offRgb, 0));
         ctx.fill(s.offPath);
     }
-    const layeredGlow = s.glow && s.w * s.h >= LARGE_GLOW && typeof (ctx as CanvasRenderingContext2D).filter === "string";
+    const canFilter = typeof (ctx as CanvasRenderingContext2D).filter === "string";
+    const layeredGlow = !!(s.glow && canFilter);
     if (layeredGlow) {
-        const layer = getGlowLayer(s.w, s.h);
+        const gw = Math.max(1, Math.round(s.w * GLOW_DOWN));
+        const gh = Math.max(1, Math.round(s.h * GLOW_DOWN));
+        const layerScale = s.scale * (gw / s.w);
+        const layer = getGlowLayer(gw, gh);
         const lctx = layer.getContext("2d") as Ctx;
         lctx.setTransform(1, 0, 0, 1, 0, 0);
         lctx.globalAlpha = 1;
-        lctx.clearRect(0, 0, s.w, s.h);
-        lctx.setTransform(s.scale, 0, 0, s.scale, 0, 0);
+        lctx.clearRect(0, 0, gw, gh);
+        lctx.setTransform(layerScale, 0, 0, layerScale, 0, 0);
         for (const g of s.groups) {
             const o = groupOpacity(s, g, T);
             const lift = Math.max(0, Math.min(1, (o - cfg.floor) / Math.max(0.001, 1 - cfg.floor)));
@@ -238,8 +255,9 @@ export function drawScene(ctx: Ctx, s: Scene, T: number) {
         }
         const main = ctx as CanvasRenderingContext2D;
         main.setTransform(1, 0, 0, 1, 0, 0);
-        main.filter = `blur(${Math.max(0.01, s.glowBlur).toFixed(2)}px)`;
-        main.drawImage(layer as CanvasImageSource, 0, 0);
+        const blur = Math.min(16, Math.max(0.01, s.glowBlur * (gw / s.w)));
+        main.filter = `blur(${blur.toFixed(2)}px)`;
+        main.drawImage(layer as CanvasImageSource, 0, 0, gw, gh, 0, 0, s.w, s.h);
         main.filter = "none";
         main.setTransform(s.scale, 0, 0, s.scale, 0, 0);
         for (const g of s.groups) {

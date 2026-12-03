@@ -67,6 +67,8 @@ type Bake = {
     stillPhase?: number;
     /** When false, unlit dots are hidden so only the lit shape remains. Default true. */
     showOff?: boolean;
+    /** Override the gallery-wide 100% glow (e.g. a small, crisp thinking indicator). */
+    glow?: number;
 };
 
 /**
@@ -96,7 +98,7 @@ const BAKES: Record<string, Bake> = {
     "loader:triangle": { grid: 9, color: BAKE_COLORS.red, duration: 1.45, stillPhase: 0, showOff: false },
     "loader:fireworks": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.7, stillPhase: 0.55, showOff: false },
     "loader:pond": { grid: 17, color: BAKE_COLORS.blue, duration: 2.8, stillPhase: 0.5, showOff: false },
-    "loader:aventador": { cols: 13, rows: 7, color: BAKE_COLORS.red, duration: 2, showOff: false },
+    "loader:aventador": { cols: 15, rows: 7, color: BAKE_COLORS.red, duration: 2, showOff: false },
     "loader:globe": { grid: 9, color: BAKE_COLORS.white, duration: 2.8, showOff: false },
 
     // Arrows and chevrons need 9×9 to read as arrows; simpler marks can be tighter.
@@ -146,7 +148,13 @@ const BAKES: Record<string, Bake> = {
     "pattern:rings": { grid: 9, color: BAKE_COLORS.blue, duration: 3 },
     "pattern:crosshatch": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
     "more:marquee": { cols: 43, rows: 9, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
-    "more:clock": { cols: 43, rows: 9, color: BAKE_COLORS.lime, duration: 2, showOff: true },
+    "more:clock": { cols: 41, rows: 9, color: BAKE_COLORS.lime, duration: 2, showOff: true },
+    "more:weather": { cols: 15, rows: 15, color: BAKE_COLORS.yellow, duration: 9, showOff: false },
+    "more:plasma": { cols: 15, rows: 15, color: "#c44cff", duration: 2.4, showOff: false },
+    "more:lava": { cols: 11, rows: 19, color: "#ff4a12", duration: 5, showOff: false },
+    "more:globe": { grid: 17, duration: 8, showOff: false },
+    "loader:think": { cols: 7, rows: 5, color: "#e8e8ee", duration: 1.5, showOff: false, glow: 0.4 },
+    "loader:upload": { grid: 9, color: BAKE_COLORS.lime, duration: 2.2, showOff: false },
 };
 
 
@@ -162,8 +170,7 @@ function withGalleryGlow(c: Config): Config {
 
 function bake(id: string, base: Config): { config: Config; stillPhase?: number } {
     const b = BAKES[id];
-    // Colour-locked scenes keep their palette and their own baked grid.
-    if (!b || isColorLocked(base)) {
+    if (!b) {
         return { config: withGalleryGlow(clampConfig({ ...base })) };
     }
     const next: Config = { ...base };
@@ -171,12 +178,14 @@ function bake(id: string, base: Config): { config: Config; stillPhase?: number }
         next.cols = b.cols ?? b.grid ?? next.cols;
         next.rows = b.rows ?? b.grid ?? next.rows;
     }
-    if (b.color) next.colors = [b.color];
+    // Colour-locked scenes keep their palette; size, speed and off-dots still bake.
+    if (b.color && !isColorLocked(base)) next.colors = [b.color];
     if (b.duration != null) next.duration = b.duration;
     if (b.showOff != null) next.showOff = b.showOff;
     else if (id.startsWith("icon:")) next.showOff = false;
     const clamped = clampConfig(next);
-    const config = withGalleryGlow(clamped);
+    let config = withGalleryGlow(clamped);
+    if (b.glow != null) config = clampConfig({ ...config, glow: b.glow, glowOn: b.glow > 0, size: galleryArtSize({ ...config, glow: b.glow }) });
     return { config, stillPhase: b.stillPhase };
 }
 

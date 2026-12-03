@@ -32,17 +32,17 @@ export const GLYPHS: Record<string, number[]> = {
     "6": [14, 16, 16, 30, 17, 17, 14],
     "7": [31, 1, 2, 4, 8, 8, 8],
     "8": [14, 17, 17, 14, 17, 17, 14],
-    "9": [14, 17, 17, 15, 1, 1, 14],
+    "9": [14, 17, 17, 15, 1, 17, 14],
     "A": [14, 17, 17, 31, 17, 17, 17],
     "B": [30, 17, 17, 30, 17, 17, 30],
-    "C": [15, 16, 16, 16, 16, 16, 15],
+    "C": [14, 17, 16, 16, 16, 17, 14],
     "D": [30, 17, 17, 17, 17, 17, 30],
     "E": [31, 16, 16, 30, 16, 16, 31],
     "F": [31, 16, 16, 30, 16, 16, 16],
-    "G": [15, 16, 16, 23, 17, 17, 14],
+    "G": [14, 17, 16, 19, 17, 17, 14],
     "H": [17, 17, 17, 31, 17, 17, 17],
     "I": [14, 4, 4, 4, 4, 4, 14],
-    "J": [7, 2, 2, 2, 2, 18, 12],
+    "J": [15, 2, 2, 2, 2, 18, 12],
     "K": [17, 18, 20, 24, 20, 18, 17],
     "L": [16, 16, 16, 16, 16, 16, 31],
     "M": [17, 27, 21, 21, 17, 17, 17],
@@ -51,13 +51,13 @@ export const GLYPHS: Record<string, number[]> = {
     "P": [30, 17, 17, 30, 16, 16, 16],
     "Q": [14, 17, 17, 17, 21, 18, 13],
     "R": [30, 17, 17, 30, 20, 18, 17],
-    "S": [15, 16, 16, 14, 1, 1, 30],
+    "S": [14, 17, 16, 14, 1, 17, 14],
     "T": [31, 4, 4, 4, 4, 4, 4],
     "U": [17, 17, 17, 17, 17, 17, 14],
     "V": [17, 17, 17, 17, 17, 10, 4],
     "W": [17, 17, 17, 21, 21, 27, 17],
     "X": [17, 17, 10, 4, 10, 17, 17],
-    "Y": [17, 17, 10, 4, 4, 4, 4],
+    "Y": [17, 17, 10, 10, 4, 4, 4],
     "Z": [31, 1, 2, 4, 8, 16, 31],
     "a": [0, 0, 14, 1, 15, 17, 15],
     "b": [16, 16, 30, 17, 17, 17, 30],
@@ -134,11 +134,12 @@ export function marqueeTape(text: string): { period: number; on: (x: number, y: 
     };
 }
 
-/** 24-hour HH:MM — compact enough for a 43-wide strip at 5px pitch. */
+/** 24-hour HH:MM:SS. Uses the 4×7 clock font so a 41-wide strip stays at a 5px pitch on a desktop card. */
 export function formatClock(d: Date = new Date()): string {
     const hh = String(d.getHours()).padStart(2, "0");
     const mm = String(d.getMinutes()).padStart(2, "0");
-    return `${hh}:${mm}`;
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    return `${hh}:${mm}:${ss}`;
 }
 
 export function colonLit(d: Date = new Date()): boolean {
@@ -172,7 +173,61 @@ export function layoutCentered(text: string, cols: number, rows: number): { cell
 
 /** Whether grid cell (gx, gy) is lit for a centred clock at `date`. */
 export function clockCellOn(gx: number, gy: number, cols: number, rows: number, date: Date = new Date()): boolean {
-    const { cells, colon } = layoutCentered(formatClock(date), cols, rows);
-    if (cells.some((c) => c.x === gx && c.y === gy)) return true;
-    return colonLit(date) && colon.some((c) => c.x === gx && c.y === gy);
+    // Colons stay on so HH:MM:SS stays readable as the seconds tick.
+    const { cells, colon } = layoutClock(formatClock(date), cols, rows);
+    return cells.some((c) => c.x === gx && c.y === gy) || colon.some((c) => c.x === gx && c.y === gy);
+}
+
+/** 4×7 digits and colon for HH:MM:SS. Bit 8 is the leftmost column. */
+export const CLOCK_W = 4;
+export const CLOCK_H = 7;
+export const CLOCK_GAP = 1;
+export const CLOCK_GLYPHS: Record<string, number[]> = {
+    "0": [6, 9, 9, 9, 9, 9, 6],
+    "1": [4, 12, 4, 4, 4, 4, 14],
+    "2": [6, 9, 1, 2, 4, 8, 15],
+    "3": [14, 1, 1, 6, 1, 1, 14],
+    "4": [2, 6, 10, 15, 2, 2, 2],
+    "5": [15, 8, 14, 1, 1, 9, 6],
+    "6": [6, 8, 8, 14, 9, 9, 6],
+    "7": [15, 1, 2, 4, 4, 4, 4],
+    "8": [6, 9, 9, 6, 9, 9, 6],
+    "9": [6, 9, 9, 7, 1, 1, 6],
+    ":": [0, 6, 6, 0, 6, 6, 0],
+    " ": [0, 0, 0, 0, 0, 0, 0],
+};
+
+const clockBit = (col: number) => 8 >> col;
+
+/** Width of `text` in the 4×7 clock font (1-col gaps, no trailing gap). */
+export function clockTextWidth(text: string): number {
+    const n = [...text].length;
+    if (!n) return 1;
+    return n * (CLOCK_W + CLOCK_GAP) - CLOCK_GAP;
+}
+
+/** Lay out a clock string in the 4×7 font, centred in a cols×rows grid. */
+export function layoutClock(text: string, cols: number, rows: number): { cells: FontCell[]; colon: FontCell[] } {
+    const chars = [...text];
+    const tw = clockTextWidth(text);
+    const ox = Math.floor((cols - tw) / 2);
+    const oy = Math.floor((rows - CLOCK_H) / 2);
+    const cells: FontCell[] = [];
+    const colon: FontCell[] = [];
+    let x = 0;
+    for (const ch of chars) {
+        const g = CLOCK_GLYPHS[ch] ?? CLOCK_GLYPHS["0"];
+        const isColon = ch === ":";
+        for (let row = 0; row < CLOCK_H; row++) {
+            const bits = g[row] ?? 0;
+            for (let col = 0; col < CLOCK_W; col++) {
+                if (!(bits & clockBit(col))) continue;
+                const cell = { x: ox + x + col, y: oy + row };
+                if (cell.x < 0 || cell.y < 0 || cell.x >= cols || cell.y >= rows) continue;
+                (isColon ? colon : cells).push(cell);
+            }
+        }
+        x += CLOCK_W + CLOCK_GAP;
+    }
+    return { cells, colon };
 }

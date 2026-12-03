@@ -54,6 +54,11 @@ export const RHYTHMS: RhythmDef[] = [
     { id: "marquee", label: "Marquee", defaultDirection: "left", defaultStagger: 0, defaultDuration: 16, pts: [[0, 0], [1, 0]] },
     { id: "clock", label: "Local time", defaultDirection: "right", defaultStagger: 0, defaultDuration: 2, pts: [[0, 0], [1, 0]] },
     { id: "sonar", label: "Sonar", defaultDirection: "cw", defaultStagger: 0, defaultDuration: 2, pts: [[0, 0], [1, 0]] },
+    { id: "weather", label: "Weather", defaultDirection: "right", defaultStagger: 0, defaultDuration: 9, pts: [[0, 0], [1, 0]] },
+    { id: "plasma", label: "Plasma", defaultDirection: "cw", defaultStagger: 0, defaultDuration: 2.4, pts: [[0, 0], [1, 0]] },
+    { id: "lava", label: "Lava lamp", defaultDirection: "up", defaultStagger: 0, defaultDuration: 5, pts: [[0, 0], [1, 0]] },
+    { id: "think", label: "Thinking", defaultDirection: "right", defaultStagger: 0, defaultDuration: 1.5, pts: [[0, 0], [1, 0]] },
+    { id: "upload", label: "Upload", defaultDirection: "up", defaultStagger: 0, defaultDuration: 2.2, pts: [[0, 0], [1, 0]] },
 ];
 
 /** Fly out loop: ease in, hold at rest, ease out. Sums to 1. */
@@ -72,7 +77,7 @@ export const isFlyoutDir = (d: string): d is Direction => FLYOUT_DIRECTIONS.some
 
 export const RHYTHM_BY_ID: Record<string, RhythmDef> = Object.fromEntries(RHYTHMS.map((r) => [r.id, r]));
 
-export const isChoreographedRhythm = (r: Rhythm) => r === "fireworks" || r === "pacman" || r === "pond" || r === "usflag" || r === "flame" || r === "rocket" || r === "marquee" || r === "clock" || r === "sonar";
+export const isChoreographedRhythm = (r: Rhythm) => r === "fireworks" || r === "pacman" || r === "pond" || r === "usflag" || r === "flame" || r === "rocket" || r === "marquee" || r === "clock" || r === "sonar" || r === "weather" || r === "plasma" || r === "lava" || r === "think" || r === "upload" || r === "globe";
 
 /** Rhythms the user can pick as visual motion tiles (choreographed presets are locked). */
 export function selectableRhythms(kind: Kind): { id: Rhythm; label: string }[] {

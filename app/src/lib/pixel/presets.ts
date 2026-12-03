@@ -1,7 +1,7 @@
 import { ART_BY_ID } from "./arts";
 import { RHYTHM_BY_ID } from "./rhythms";
 import type { Config, Kind, Rhythm } from "./types";
-import { FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, isFlame, isLegacySunset, isPacman, isRocket, isUsFlag } from "./special";
+import { EARTH_COLOR_STATE, FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, isFlame, isLegacySunset, isPacman, isRocket, isUsFlag } from "./special";
 import { DEFAULT_MARQUEE_TEXT } from "./pixel-font";
 
 /**
@@ -130,6 +130,8 @@ const L = (id: string, name: string, art: string, rhythm: Rhythm, c: Partial<Con
 });
 
 export const LOADER_PRESETS: LoaderPreset[] = [
+    L("think", "Thinking", "think", "think", { glow: 0.4, duration: 1.5, showOff: false, cols: 7, rows: 5, colors: ["#e8e8ee"], colorOff: "#222228", dotShape: "round" }),
+    L("upload", "Upload", "upload", "upload", { glow: 1, duration: 2.2, showOff: false, cols: 9, rows: 9, colors: ["#c8f000"], colorOff: "#1a1e10", dotShape: "rounded" }),
     L("orbit", "Orbit", "ring", "orbit", { glow: 0.7, duration: 1.4 }),
     L("halo", "Halo", "ring", "orbit", { direction: "ccw", duration: 2, glow: 0.8, weight: 1 }),
     L("sparkle", "Sparkle", "grid", "sparkle", { glow: 0.7, duration: 2.2, seed: 11 }),
@@ -149,19 +151,22 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("dna", "DNA", "helix", "wave", { direction: "down", duration: 2, stagger: 1 }),
     L("triangle", "Triangle", "triangle", "scan", { direction: "cw", duration: 1.6, stagger: 1 }),
     L("fireworks", "Fireworks", "fireworks", "fireworks", { glow: 0.8 }),
-    L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true, cols: 21, rows: 11, dotShape: "round" }),
+    L("pacman", "Pac-Man", "pacman", "pacman", { glow: 0.5, duration: 2.8, showOff: true, cols: 9, rows: 9, dotShape: "round" }),
     L("pond", "Ripple", "pond", "pond", { glow: 0.7, duration: 2.4 }),
     L("aventador", "Aventador", "aventador", "taillight", { glow: 0.85, duration: 2, stagger: 0.28, direction: "right", showOff: true, floor: 0.12, dotShape: "rounded" }),
-    L("globe", "Globe", "globe", "globe", { glow: 0.7, duration: 2.8, stagger: 0, direction: "right", showOff: true, floor: 0, easing: "linear", dotShape: "rounded" }),
-    L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded", cols: 21, rows: 15 }),
-    L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", cols: 21, rows: 11, ...ROCKET_COLOR_STATE }),
-    L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", cols: 15, rows: 17, ...FLAME_COLOR_STATE }),
+    L("usflag", "US Flag", "usflag", "usflag", { glow: 0.6, duration: 2.8, showOff: true, dotShape: "rounded", cols: 9, rows: 9 }),
+    L("rocket", "Rocket", "rocket", "rocket", { glow: 0.7, duration: 2.8, showOff: true, dotShape: "rounded", cols: 9, rows: 9, ...ROCKET_COLOR_STATE }),
+    L("flame", "Flame", "flame", "flame", { glow: 0.8, duration: 1.1, showOff: true, dotShape: "rounded", cols: 9, rows: 9, ...FLAME_COLOR_STATE }),
     L("marquee", "Marquee", "marquee", "marquee", { glow: 1, duration: 16, easing: "steps", showOff: true, cols: 43, rows: 9, colors: ["#ffd000"], colorOff: "#2a2a20", dotShape: "square", text: DEFAULT_MARQUEE_TEXT, stagger: 0, floor: 0 }),
-    L("clock", "Local time", "clock", "clock", { glow: 1, duration: 2, easing: "steps", showOff: true, cols: 43, rows: 9, colors: ["#c8f000"], colorOff: "#222818", dotShape: "square", stagger: 0, floor: 0 }),
+    L("clock", "Local time", "clock", "clock", { glow: 1, duration: 2, easing: "steps", showOff: true, cols: 41, rows: 9, colors: ["#c8f000"], colorOff: "#222818", dotShape: "square", stagger: 0, floor: 0 }),
+    L("weather", "Weather", "weather", "weather", { glow: 1, duration: 9, showOff: false, cols: 15, rows: 15, colors: ["#ffd000"], colorOff: "#1a1e24", dotShape: "round" }),
+    L("plasma", "Plasma", "plasma", "plasma", { glow: 1, duration: 2.4, showOff: false, cols: 15, rows: 15, colors: ["#c44cff"], colorOff: "#14081c", dotShape: "round" }),
+    L("lava", "Lava lamp", "lava", "lava", { glow: 1, duration: 5, showOff: false, cols: 11, rows: 19, colors: ["#ff4a12"], colorOff: "#1a0808", dotShape: "round" }),
+    L("globe", "Earth", "globe", "globe", { glow: 0.7, duration: 8, stagger: 0, direction: "right", floor: 0, easing: "linear", dotShape: "round", cols: 17, rows: 17, ...EARTH_COLOR_STATE }),
 ];
 
 /** Character / novelty loaders shown on the More tab of the preset picker. */
-export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame", "marquee", "clock"]);
+export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame", "marquee", "clock", "weather", "plasma", "lava", "globe"]);
 export const MAIN_LOADER_PRESETS = LOADER_PRESETS.filter((p) => !MORE_LOADER_IDS.has(p.id));
 export const MORE_LOADER_PRESETS = LOADER_PRESETS.filter((p) => MORE_LOADER_IDS.has(p.id));
 
@@ -277,6 +282,7 @@ export function applyLoaderPreset(p: LoaderPreset, keep?: ColorState, dirty?: It
         p.id === "pacman" ? PACMAN_COLOR_STATE :
         p.id === "rocket" ? ROCKET_COLOR_STATE :
         p.id === "flame" ? FLAME_COLOR_STATE :
+        p.id === "globe" ? EARTH_COLOR_STATE :
         null;
     const forcedColors = lockedColors;
     if (dirty != null && keep) {

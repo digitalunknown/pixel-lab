@@ -32,12 +32,24 @@ export const isFlame = (c: Pick<Config, "art" | "rhythm">) => c.art === "flame" 
 export const isRocket = (c: Pick<Config, "art" | "rhythm">) => c.art === "rocket" && c.rhythm === "rocket";
 /** True when a saved draft still points at the removed Sunset preset. */
 export const isLegacySunset = (c: Pick<Config, "art" | "rhythm">) => c.art === "sunset" || (c.rhythm as string) === "sunset";
-export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c);
+export const EARTH_OCEAN = "#1a5fa8";
+export const EARTH_OCEAN_DEEP = "#0c3a70";
+export const EARTH_LAND = "#3c8f3a";
+export const EARTH_LAND_DRY = "#9a7a32";
+export const EARTH_ICE = "#e8f2ff";
+export const EARTH_COLOR_STATE = {
+    colors: [EARTH_OCEAN, EARTH_LAND, EARTH_ICE],
+    colorOff: "#050810",
+    colorMap: "grid" as const,
+    showOff: false,
+};
+
+export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c) || (c.art === "globe" && c.rhythm === "globe");
 export const lockedColorState = (c: Pick<Config, "art" | "rhythm">) =>
-    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : null;
+    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : (c.art === "globe" && c.rhythm === "globe") ? EARTH_COLOR_STATE : null;
 
 export const isChoreographed = (c: Pick<Config, "rhythm">) =>
-    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar";
+    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar" || c.rhythm === "weather" || c.rhythm === "plasma" || c.rhythm === "lava" || c.rhythm === "think" || c.rhythm === "upload" || c.rhythm === "globe";
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -363,18 +375,18 @@ export const FLAME_COLOR_STATE = {
 export type FlameRole = "core" | "mid" | "edge" | "tip" | "tipL" | "tipR" | "midL" | "midR" | "peakL" | "peakC" | "peakR" | "tongue" | "ember";
 
 /**
- * Canonical 9×9 upright flame: a narrow body, a forked tip whose top cells
- * can rise a row, fall back, and sway into neighbouring columns, a low hot
- * core, and two ember tracks that rise off the shoulders and fade at the top.
+ * Canonical 9×9 upright teardrop: a connected body that stays one piece,
+ * a one-cell tip that flickers on and off to change height (never detaches
+ * or sprouts side arms), a low hot core, and two ember tracks off the shoulders.
  */
 const FLAME_MAP_9: Array<Array<FlameRole | null>> = [
     [null, null, "ember", null, null, null, "ember", null, null],
-    [null, null, "ember", "peakL", "peakC", "peakR", "ember", null, null],
-    [null, null, null, "midL", "tip", "midR", null, null, null],
-    [null, null, null, "tipL", null, "tipR", null, null, null],
-    [null, null, "tongue", null, "mid", null, "tongue", null, null],
+    [null, null, "ember", null, "tip", null, "ember", null, null],
     [null, null, null, "mid", "mid", "mid", null, null, null],
-    [null, null, null, "core", "core", "core", null, null, null],
+    [null, null, null, "mid", "mid", "mid", null, null, null],
+    [null, null, "mid", "mid", "core", "mid", "mid", null, null],
+    [null, null, "edge", "core", "core", "core", "edge", null, null],
+    [null, null, "edge", "core", "core", "core", "edge", null, null],
     [null, null, "edge", "core", "core", "core", "edge", null, null],
     [null, null, null, "edge", "mid", "edge", null, null, null],
 ];
@@ -402,16 +414,16 @@ const FLAME_FRAMES: Record<FlameRole, number[]> = {
     core:  [1.00, 0.92, 1.00, 0.88, 0.97, 1.00, 0.90, 0.96, 1.00, 0.86, 0.95, 0.98],
     mid:   [0.95, 0.82, 1.00, 0.78, 0.94, 0.88, 0.70, 0.96, 0.84, 1.00, 0.76, 0.90],
     edge:  [0.82, 0.70, 0.90, 0.62, 0.85, 0.74, 0.58, 0.88, 0.66, 0.80, 0.54, 0.78],
-    // Tip silhouette changes every frame: height jumps, the top forks, then dips.
-    // Many hard offs so it never sits as a static orange triangle. Embers stay below.
-    peakL: [0.00, 1.00, 1.00, 0.00, 0.00, 0.00, 0.00, 1.00, 0.00, 1.00, 0.00, 0.00],
-    peakC: [1.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 1.00, 1.00, 0.00, 0.00, 1.00],
-    peakR: [0.00, 0.00, 0.00, 0.00, 1.00, 1.00, 0.00, 1.00, 0.00, 0.00, 0.00, 0.00],
-    midL:  [0.85, 1.00, 1.00, 1.00, 0.00, 0.00, 0.00, 1.00, 0.00, 1.00, 0.00, 0.70],
-    tip:   [1.00, 0.40, 0.00, 0.00, 0.00, 0.85, 0.00, 1.00, 1.00, 0.00, 0.00, 1.00],
-    midR:  [0.85, 0.00, 0.00, 1.00, 1.00, 1.00, 0.00, 1.00, 0.00, 0.00, 0.00, 0.70],
-    tipL:  [0.70, 1.00, 1.00, 1.00, 0.00, 0.00, 0.20, 0.00, 0.00, 1.00, 0.00, 0.00],
-    tipR:  [0.70, 0.00, 0.00, 1.00, 1.00, 1.00, 0.20, 0.00, 0.00, 0.00, 0.00, 0.00],
+    // The teardrop body (mid) never goes out, so the tip can flicker off without breaking off.
+    // The single tip cell at the top jumps on and off so the point never sits as a static triangle.
+    peakL: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    peakC: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    peakR: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    midL:  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    tip:   [1.00, 0.00, 1.00, 1.00, 0.00, 1.00, 0.00, 1.00, 1.00, 0.00, 1.00, 0.00],
+    midR:  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    tipL:  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    tipR:  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     // Irregular side licks; neighbouring tongues are desynced by phase.
     tongue: [0.00, 0.85, 0.40, 0.00, 0.95, 0.20, 0.00, 0.70, 0.15, 0.00, 1.00, 0.35],
     // Single-cell ember: pops on, then fades. Phase walks it up a track. Leave as-is.
@@ -466,10 +478,9 @@ export function flameFill(gx: number, gy: number, cols: number, rows: number, co
 }
 
 /**
- * Flickering flame: a narrow upright body with a hot core low in the centre,
- * forked tips that rise, fall and sway on a 12-frame irregular loop, side
- * tongues with dark gaps, and embers that rise off the shoulders. The base
- * stays stable. Tip cells share phase 0 so the silhouette stays choreographed.
+ * Flickering teardrop flame: a connected upright body with a hot core, a
+ * single tip cell that flickers to change height, and embers that rise off
+ * the shoulders. The body never breaks into arms or a detached tip.
  */
 export function flameDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
@@ -855,73 +866,90 @@ export function globeOnAtRest(gx: number, gy: number, cols: number, rows: number
     return globeMeridianCells(0, cols, rows).has(`${gx},${gy}`);
 }
 
-const ptsToStops = (pts: [number, number][], floor: number, easing: Easing): Stop[] => {
-    const out: Stop[] = pts.map(([t, o]) => {
-        let v = Math.max(floor, Math.min(1, o));
-        if (easing === "steps") v = Math.round(v * 3) / 3;
-        return { t, o: r3(v) };
-    });
-    return out;
-};
+/** Orthographic spinning Earth: a shaded ocean disc, land and ice sampled
+ * from a compact wraparound map so continents scroll with foreshortening. */
+const EARTH_MAP = [
+    "********************************",
+    "**......##..............##....**",
+    "*....########........#####...***",
+    "....##########......####..#####.",
+    "...#####..####.....###....######",
+    "...####....##......##......#####",
+    "..............##..##...#...####.",
+    "........##...####.#.#..##..###..",
+    "........###..####..#....#...##..",
+    "........###...##...##.......#...",
+    ".......####...#....#........##..",
+    "........##..........#......###..",
+    "........#.................###...",
+    "................................",
+    "*..............................*",
+    "********************************",
+];
+const EARTH_W = 32, EARTH_H = 16;
 
-/** Compact 0/1 occupancy curve over one loop, unshifted (phase stays on the cell as t=0..1). */
-function bakeOccupancy(oAt: (t: number) => number, easing: Easing, n = 16): Stop[] {
-    const s: number[] = [];
-    for (let i = 0; i < n; i++) s.push(oAt(i / n) >= 0.5 ? 1 : 0);
-    if (!s.some((v) => v)) return ptsToStops([[0, 0], [1, 0]], 0, easing);
-    const at = (i: number) => s[((i % n) + n) % n];
-    const pts: [number, number][] = [[0, at(0)]];
-    for (let i = 1; i < n; i++) {
-        if (at(i) !== at(i - 1)) {
-            const prev = r3((i - 1) / n);
-            const t0 = r3(i / n);
-            if (pts[pts.length - 1][0] < prev - 1e-6) pts.push([prev, at(i - 1)]);
-            pts.push([t0, at(i)]);
-        }
-    }
-    pts.push([1, at(0)]);
-    return ptsToStops(pts, 0, easing);
+function earthTile(lon: number, lat: number): "." | "#" | "*" {
+    const u = ((lon / (Math.PI * 2)) + 0.5);
+    const uu = ((u % 1) + 1) % 1;
+    const v = Math.min(0.999, Math.max(0, 0.5 - lat / Math.PI));
+    const x = Math.floor(uu * EARTH_W);
+    const y = Math.min(EARTH_H - 1, Math.floor(v * EARTH_H));
+    const ch = EARTH_MAP[y]?.[x] ?? ".";
+    return ch === "#" || ch === "*" ? ch : ".";
+}
+
+function earthLandFill(lat: number): string {
+    const a = Math.abs(lat);
+    if (a > 1.1) return EARTH_ICE;
+    if (a < 0.35) return EARTH_LAND_DRY;
+    return EARTH_LAND;
+}
+
+function mixHex(a: string, b: string, t: number): string {
+    const hx = (c: string) => {
+        const m = /^#?([0-9a-f]{6})$/i.exec(c.trim());
+        if (!m) return [0, 0, 0];
+        const v = parseInt(m[1], 16);
+        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    };
+    const A = hx(a), B = hx(b);
+    const M = A.map((v, i) => Math.round(v + (B[i] - v) * t));
+    return "#" + M.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
 export function globeDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const flip = cfg.direction === "left" || cfg.direction === "ccw" || cfg.direction === "up" || !!cfg.flipX;
-    const hold = ptsToStops([[0, 1], [1, 1]], 1, easing);
-    const merCache = new Map<number, Set<string>>();
-    const merAt = (t: number) => {
-        const u = ((t % 1) + 1) % 1;
-        const key = Math.round(u * 256);
-        let set = merCache.get(key);
-        if (!set) {
-            const omega = u * Math.PI * 2 * (flip ? -1 : 1);
-            set = globeMeridianCells(omega, cols, rows);
-            merCache.set(key, set);
-        }
-        return set;
-    };
-
-    const palette = cfg.colors?.length ? cfg.colors : ["#ffffff"];
-    const fillFor = (h: GlobeHit, gx: number, gy: number): string | undefined => {
-        if (palette.length <= 1) return undefined;
-        if (cfg.colorMap === "scatter") return palette[Math.min(palette.length - 1, Math.floor(hash(cfg.seed + 23, gx, gy) * palette.length))];
-        const u = (h.lat + Math.PI / 2) / Math.PI;
-        const i = Math.min(palette.length - 1, Math.floor(u * palette.length));
-        return palette[i];
-    };
+    const { R } = globeR(cols, rows);
     const out: SpecialDot[] = [];
+    const hold: Stop[] = [{ t: 0, o: 1 }, { t: 1, o: 1 }];
     for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
             const h = globeHit(gx, gy, cols, rows);
             if (!h) continue;
-            if (h.role === "outline" || h.role === "equator") {
-                out.push({ gx, gy, fill: fillFor(h, gx, gy), p: 0, stops: hold });
-                continue;
+            const z = Math.sqrt(Math.max(0, 1 - (h.d / R) * (h.d / R)));
+            const shade = 0.45 + 0.55 * z;
+            const ocean = mixHex(EARTH_OCEAN_DEEP, EARTH_OCEAN, shade);
+            out.push({ gx, gy, fill: ocean, overlay: false, p: 0, stops: hold });
+            const oLand = (t: number) => {
+                const u = ((t % 1) + 1) % 1;
+                const omega = u * Math.PI * 2 * (flip ? -1 : 1);
+                const tile = earthTile(h.lon + omega, h.lat);
+                return tile === "#" ? 1 : 0;
+            };
+            const oIce = (t: number) => {
+                const u = ((t % 1) + 1) % 1;
+                const omega = u * Math.PI * 2 * (flip ? -1 : 1);
+                return earthTile(h.lon + omega, h.lat) === "*" ? 1 : 0;
+            };
+            let anyLand = false, anyIce = false;
+            for (let i = 0; i < 24; i++) {
+                const tt = i / 24;
+                if (oLand(tt)) anyLand = true;
+                if (oIce(tt)) anyIce = true;
             }
-            const oAt = (t: number) => (merAt(t).has(`${gx},${gy}`) ? 1 : 0);
-            let lit = false;
-            for (let i = 0; i < 32 && !lit; i++) if (oAt(i / 32)) lit = true;
-            if (!lit) continue;
-            out.push({ gx, gy, fill: fillFor(h, gx, gy), p: 0, stops: bakeOccupancy(oAt, easing) });
+            if (anyLand) out.push({ gx, gy, fill: earthLandFill(h.lat), overlay: true, p: 0, stops: sampleCurve(oLand, easing, 48) });
+            if (anyIce) out.push({ gx, gy, fill: EARTH_ICE, overlay: true, p: 0, stops: sampleCurve(oIce, easing, 48) });
         }
     }
     return out;

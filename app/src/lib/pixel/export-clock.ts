@@ -1,5 +1,5 @@
 import { buildModel, glowAmount, round } from "./model";
-import { FONT_GAP, FONT_H, FONT_W, GLYPHS, formatClock, layoutCentered } from "./pixel-font";
+import { CLOCK_GAP, CLOCK_GLYPHS, CLOCK_H, CLOCK_W, formatClock, layoutClock } from "./pixel-font";
 import { glowPeak, glowRadius } from "./svg";
 import type { Config } from "./types";
 import type { ExportOptions } from "./export";
@@ -24,24 +24,23 @@ function geom(cfg: Config) {
 }
 
 function jsGlyphs(): string {
-    return `{${[...DIGITS].map((ch) => `"${ch}":[${GLYPHS[ch].join(",")}]`).join(",")}}`;
+    return `{${[...DIGITS].map((ch) => `"${ch}":[${CLOCK_GLYPHS[ch].join(",")}]`).join(",")}}`;
 }
 
 const LIT_AT_JS = `function pad2(n){return String(n).padStart(2,"0")}
 function cellPos(gx,gy){return {x:PAD+gx*CELL+INSET,y:PAD+gy*CELL+INSET}}
 function litAt(d){
-  const text=pad2(d.getHours())+":"+pad2(d.getMinutes());
-  const ox=Math.floor((COLS-(text.length*(FONT_W+FONT_GAP)-FONT_GAP))/2);
-  const oy=Math.floor((ROWS-FONT_H)/2);
-  const out=[]; let x=0; const blink=d.getSeconds()%2===0;
+  const text=pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());
+  const ox=Math.floor((COLS-(text.length*(CLOCK_W+CLOCK_GAP)-CLOCK_GAP))/2);
+  const oy=Math.floor((ROWS-CLOCK_H)/2);
+  const out=[]; let x=0;
   for (const ch of text){
     const g=GLYPHS[ch]||GLYPHS["0"];
-    if(ch===":"&&!blink){x+=FONT_W+FONT_GAP;continue}
-    for(let row=0;row<FONT_H;row++){
+    for(let row=0;row<CLOCK_H;row++){
       const bits=g[row]||0;
-      for(let col=0;col<FONT_W;col++) if(bits&(16>>col)) out.push(cellPos(ox+x+col,oy+row));
+      for(let col=0;col<CLOCK_W;col++) if(bits&(8>>col)) out.push(cellPos(ox+x+col,oy+row));
     }
-    x+=FONT_W+FONT_GAP;
+    x+=CLOCK_W+CLOCK_GAP;
   }
   return out;
 }`;
@@ -58,9 +57,9 @@ export function exportClockReact(cfg: Config, o: ExportOptions): string {
     const r = n(dot / 2);
     return `import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
-// Local-time display generated with pixel-lab. Updates every 250ms (24-hour HH:MM, blinking colon).
+// Local-time display generated with pixel-lab. Updates every 250ms (24-hour HH:MM:SS).
 const GLYPHS: Record<string, number[]> = ${jsGlyphs()};
-const FONT_W = ${FONT_W}, FONT_H = ${FONT_H}, FONT_GAP = ${FONT_GAP};
+const CLOCK_W = ${CLOCK_W}, CLOCK_H = ${CLOCK_H}, CLOCK_GAP = ${CLOCK_GAP};
 const COLS = ${cfg.cols}, ROWS = ${cfg.rows};
 const PAD = ${n(pad)}, INSET = ${n(inset)}, CELL = ${n(cell)};
 const SHOW_OFF = ${cfg.showOff ? "true" : "false"};
@@ -117,11 +116,11 @@ export function exportClockHtml(cfg: Config, o: ExportOptions): string {
     const gPct = Math.round(glowPeak(cfg) * 100);
     const r = n(dot / 2);
     return `<!-- Usage: <${tag} size="${n(o.size)}"></${tag}>
-     Live local time (24-hour HH:MM, blinking colon). Optional CSS: --pixel-on, --pixel-off -->
+     Live local time (24-hour HH:MM:SS). Optional CSS: --pixel-on, --pixel-off -->
 <script>
 (function(){
 const GLYPHS=${jsGlyphs()};
-const FONT_W=${FONT_W},FONT_H=${FONT_H},FONT_GAP=${FONT_GAP},COLS=${cfg.cols},ROWS=${cfg.rows};
+const CLOCK_W=${CLOCK_W},CLOCK_H=${CLOCK_H},CLOCK_GAP=${CLOCK_GAP},COLS=${cfg.cols},ROWS=${cfg.rows};
 const PAD=${n(pad)},INSET=${n(inset)},CELL=${n(cell)},SHOW_OFF=${cfg.showOff ? "true" : "false"},OFF_A=${n(offA)};
 ${LIT_AT_JS}
 function dotEl(p, fill, opacity){
@@ -190,7 +189,7 @@ export function exportClockSvg(cfg: Config, o: ExportOptions): string {
     const gR = n(glowRadius(cfg));
     const gPct = Math.round(glowPeak(cfg) * 100);
     const r = n(dot / 2);
-    const { cells, colon } = layoutCentered(formatClock(now), cfg.cols, cfg.rows);
+    const { cells, colon } = layoutClock(formatClock(now), cfg.cols, cfg.rows);
     const lit = new Set(cells.map((c) => `${c.x},${c.y}`));
     const col = new Set(colon.map((c) => `${c.x},${c.y}`));
     const dots: string[] = [];
@@ -204,14 +203,13 @@ export function exportClockSvg(cfg: Config, o: ExportOptions): string {
             if (!isLit && !isColon && !cfg.showOff) continue;
             const fill = isLit || isColon ? on : off;
             const op = isLit || isColon ? 1 : offA;
-            const cls = isColon ? ` class="colon"` : "";
+            const cls = "";
             dots.push(`  <circle cx="${n(x + dot / 2)}" cy="${n(y + dot / 2)}" r="${r}" fill="${fill}"${op < 1 ? ` opacity="${n(op)}"` : ""}${cls}${isLit || isColon ? glowF(on) : ""}/>`);
         }
     }
     return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Live local time is supported in the React, HTML and SwiftUI exports. This SVG is a still of ${formatClock(now)} at export time, with a blinking colon. -->
+<!-- Live local time is supported in the React, HTML and SwiftUI exports. This SVG is a still of ${formatClock(now)} at export time, with a seconds. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(viewW)} ${n(viewH)}" width="${n(o.size)}" height="${n((o.size * viewH) / viewW)}" fill="none" role="img" aria-label="${o.name.replace(/"/g, "")}">
-  <style>@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}.colon{animation:blink 1s steps(1,end) infinite}</style>
 ${dots.join("\n")}
 </svg>
 `;
@@ -233,7 +231,7 @@ export function exportClockSwift(cfg: Config, o: ExportOptions): string {
     const gR = n(glowRadius(cfg) * 2);
     const gP = n(glowPeak(cfg));
     const offA = cfg.showOff ? n(cfg.offOpacity) : "0";
-    const glyphs = [...DIGITS].map((ch) => `        "${ch}": [${GLYPHS[ch].join(", ")}]`).join(",\n");
+    const glyphs = [...DIGITS].map((ch) => `        "${ch}": [${CLOCK_GLYPHS[ch].join(", ")}]`).join(",\n");
     const glowDraw = glow
         ? `                    ctx.drawLayer { layer in
                         layer.addFilter(.shadow(color: color.opacity(Self.glowPeak), radius: Self.glow * k, x: 0, y: 0))
@@ -242,7 +240,7 @@ export function exportClockSwift(cfg: Config, o: ExportOptions): string {
         : `                    ctx.fill(path, with: .color(color))`;
     return `import SwiftUI
 
-/// ${o.name} — live local time (24-hour HH:MM, blinking colon) generated with pixel-lab.
+/// ${o.name} — live local time (24-hour HH:MM:SS) generated with pixel-lab.
 /// Drop it anywhere: \`${comp}(size: ${n(o.size)})\`
 struct ${comp}: View {
     var size: CGFloat = ${n(o.size)}
@@ -256,7 +254,7 @@ struct ${comp}: View {
     private static let inset: Double = ${n(inset)}
     private static let cols: Int = ${cfg.cols}
     private static let rows: Int = ${cfg.rows}
-    private static let fontW = ${FONT_W}, fontH = ${FONT_H}, fontGap = ${FONT_GAP}
+    private static let fontW = ${CLOCK_W}, fontH = ${CLOCK_H}, fontGap = ${CLOCK_GAP}
     private static let off: UInt32 = ${hex(cfg.colorOff)}
     private static let offAlpha: Double = ${offA}
     private static let glow: Double = ${gR}
@@ -273,19 +271,17 @@ ${glyphs}
         let cal = Calendar.current
         let h = cal.component(.hour, from: date)
         let m = cal.component(.minute, from: date)
-        let sec = cal.component(.second, from: date)
-        let text = String(format: "%02d:%02d", h, m)
+        let s = cal.component(.second, from: date)
+        let text = String(format: "%02d:%02d:%02d", h, m, s)
         let ox = (cols - (text.count * (fontW + fontGap) - fontGap)) / 2
         let oy = (rows - fontH) / 2
         var out = Set<String>()
         var x = 0
-        let blink = sec % 2 == 0
         for ch in text {
-            if ch == ":" && !blink { x += fontW + fontGap; continue }
             let g = glyphs[ch] ?? glyphs["0"] ?? []
             for row in 0..<fontH {
                 let bits = row < g.count ? g[row] : 0
-                for col in 0..<fontW where bits & (16 >> col) != 0 {
+                for col in 0..<fontW where bits & (8 >> col) != 0 {
                     out.insert("\\(ox + x + col),\\(oy + row)")
                 }
             }

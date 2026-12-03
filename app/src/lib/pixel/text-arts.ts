@@ -7,7 +7,7 @@ export const isClock = (c: Pick<Config, "art" | "rhythm">) => c.art === "clock" 
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** Stepped occupancy curve for one row of a looping tape (on when bits[floor(t*P)] is lit). */
+/** Stepped occupancy: at t = i/P the cell shows bits[i] (hold / step-end). */
 function tapeStops(bits: boolean[]): Stop[] {
     const P = bits.length;
     if (!P) return [{ t: 0, o: 0 }, { t: 1, o: 0 }];
@@ -16,9 +16,7 @@ function tapeStops(bits: boolean[]): Stop[] {
     for (let i = 1; i < P; i++) {
         const o = bits[i] ? 1 : 0;
         if (o === prev) continue;
-        const t = i / P;
-        stops.push({ t: r3(t), o: prev });
-        stops.push({ t: r3(Math.min(1, t + 1 / (P * 8))), o });
+        stops.push({ t: Math.round((i / P) * 1e6) / 1e6, o });
         prev = o;
     }
     stops.push({ t: 1, o: bits[0] ? 1 : 0 });
@@ -44,7 +42,7 @@ export function marqueeDots(cfg: Config, _easing: Easing): SpecialDot[] {
         const P = tape.period;
         for (let gx = 0; gx < cols; gx++) {
             // p in (0, 1]: at t=0 the cell shows tape[gx]. Scrolling increases t, so the tape moves left.
-            const p = r3(((P - (gx % P)) % P) / P);
+            const p = Math.round((((P - (gx % P)) % P) / P) * 1e6) / 1e6;
             out.push({ gx, gy, fill, overlay: false, p, stops });
         }
     }
@@ -80,3 +78,14 @@ export function clockGroupOn(cfg: Config, gx: number, gy: number, date: Date = n
     return clockCellOn(gx, gy, cfg.cols, cfg.rows, date);
 }
 
+
+/** Live sample: column `gx` shows tape[gx + floor(phase * period)], scrolling left as phase increases. */
+export function marqueeCellOn(cfg: Config, gx: number, gy: number, phase: number): boolean {
+    const tape = marqueeTape(cfg.text ?? "");
+    const oy = Math.floor((cfg.rows - FONT_H) / 2);
+    const row = gy - oy;
+    if (row < 0 || row >= FONT_H) return false;
+    const u = ((phase % 1) + 1) % 1;
+    const shift = Math.floor(u * tape.period) % tape.period;
+    return tape.on(gx + shift, row);
+}

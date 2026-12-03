@@ -852,7 +852,7 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
         },
     },
     globe: {
-        label: "Globe",
+        label: "Earth",
         prim: () => ({}),
         params: [],
         // Thin circular outline, equator and a central meridian at rest (ω = 0).
@@ -880,6 +880,36 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
     },
     sonar: {
         label: "Sonar",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    weather: {
+        label: "Weather",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    plasma: {
+        label: "Plasma",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    lava: {
+        label: "Lava lamp",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    think: {
+        label: "Thinking",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    upload: {
+        label: "Upload",
         prim: () => ({}),
         params: [],
         mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
