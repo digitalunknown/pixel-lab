@@ -25,7 +25,7 @@ export function GalleryCard({
 
     const ref = useRef<HTMLElement>(null);
     const well = useRef<HTMLDivElement>(null);
-    const inView = useInView(ref, true, { threshold: 0.2, rootMargin: "64px" });
+    const inView = useInView(ref, true, { threshold: 0.15, rootMargin: "8px" });
     // cards already playing keep playing while the page scrolls; a card scrolling INTO view stays a still until the scroll settles
     const scrolling = useScrolling(inView);
     const liveRef = useRef(false);

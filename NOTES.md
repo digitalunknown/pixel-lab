@@ -10,6 +10,13 @@
 
 
 
+## v2.54 — Visible gallery cards play after scroll (Peter t347u)
+- After v2.53 some cards stayed still. Root cause: the "wait until scroll settles" gate reset its 140ms timer on every `scroll` event, even when the page wasn't moving. iOS Safari keeps firing those (URL bar, bounce) after you stop, so cards that scrolled into view never started. Already-playing cards kept playing (`liveRef`).
+- Fix: settle when the *scroll position* has been unchanged for 180ms, ignoring extra events at the same position. Also listen on the gallery scroller (desktop/iPad use `lg:h-dvh` + overflow, not the window). IntersectionObserver is backed by a layout check on scroll/resize.
+- Safety nets (identical look): if a worker never posts `ready` (Safari OffscreenCanvas), hide the still underlay after 500ms and remount the canvas on the main thread after 800ms. Worker `set` applies on a microtask, not worker rAF, so the first frame and `ready` can't get stuck.
+- `MAX_LIVE_CARDS` 6 → 8, and the in-view margin is tighter (8px / 15%), so a tablet row of visible cards can all play. A phone still only has 3–4 on screen. Live canvases still start only after the scroll settles, so a fast fling doesn't spawn workers.
+- Tests: `tools/ui-test-v254.cjs` (pixel-diff of on-screen cards; spurious scroll events at a fixed position must not freeze new cards).
+
 ## v2.53 — Gallery smoothness (Peter t346u)
 - Compared with dotsengine.dev/examples (their shipped JS): one shared WebGL2 canvas, a fragment shader per card with an analytic gaussian halo, animation precomputed into frame textures, IntersectionObserver / visibility pausing, one rAF pump. We keep the Canvas2D + OffscreenCanvas-worker renderer (a WebGL port is a proposal, not shipped).
 - Measured (headless Chromium, 390×844 @3x, 4x CPU): the lag was scroll-time churn, not steady-state drawing. Each card entering view booted a worker + GPU canvas + React re-render (56 swaps per fling), costing ~3.4s of main thread per 6.4s fling and 35 frames >20ms.

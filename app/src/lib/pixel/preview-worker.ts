@@ -55,9 +55,13 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
                 break;
             }
             case "set": {
-                // Coalesce: during a slider drag many `set`s arrive per frame; only the newest is built (and the canvas resized) once per frame.
+                // Coalesce bursts (Builder slider drags). Use a microtask, not worker rAF: Safari can leave worker rAF unfired
+                // until a frame has already been committed, which would skip the first `set` and never post "ready".
                 pending = msg;
-                if (!applyHandle) applyHandle = raf(applyPending);
+                if (!applyHandle) {
+                    applyHandle = 1;
+                    queueMicrotask(applyPending);
+                }
                 break;
             }
             case "restart":

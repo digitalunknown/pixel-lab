@@ -50,7 +50,7 @@ export function liveLoopPending() {
 }
 
 /** At most this many gallery cards run a live canvas at once. Others show a still frame until a slot frees. */
-export const MAX_LIVE_CARDS = 6;
+export const MAX_LIVE_CARDS = 8;
 
 type Slot = { id: number; want: boolean; notify: (has: boolean) => void };
 const slots: Slot[] = [];

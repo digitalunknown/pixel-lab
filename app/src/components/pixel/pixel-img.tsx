@@ -133,6 +133,8 @@ function LivePixelCanvas({ config, width, height, className, restartKey, dprCap,
     const ref = useRef<HTMLCanvasElement>(null);
     const firstFrame = useRef(onFirstFrame);
     firstFrame.current = onFirstFrame;
+    // "auto" tries a worker; "main" remounts a fresh canvas on the main thread if the worker never signals (Safari OffscreenCanvas quirks).
+    const [mode, setMode] = useState<"auto" | "main">("auto");
     const key = configKey(config);
     useEffect(() => {
         const canvas = ref.current;
@@ -142,6 +144,12 @@ function LivePixelCanvas({ config, width, height, className, restartKey, dprCap,
         canvas.style.width = `${width}px`;
         canvas.style.height = `${height}px`;
         canvas.setAttribute("data-live", "1");
+        let signalled = false;
+        const signalReady = () => {
+            if (signalled) return;
+            signalled = true;
+            firstFrame.current?.();
+        };
         const onVisible = (set: (v: boolean) => void) => {
             const io = new IntersectionObserver((es) => set(es[es.length - 1].isIntersecting && document.visibilityState !== "hidden"), { rootMargin: "32px" });
             io.observe(canvas);
@@ -152,26 +160,30 @@ function LivePixelCanvas({ config, width, height, className, restartKey, dprCap,
                 document.removeEventListener("visibilitychange", vis);
             };
         };
-        const canWorker = typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in canvas && !new URLSearchParams(location.search).has("nocanvasworker");
+        const canWorker = mode === "auto" && typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in canvas && !new URLSearchParams(location.search).has("nocanvasworker");
         if (canWorker) {
             try {
                 const worker = new Worker(new URL("../../lib/pixel/preview-worker.ts", import.meta.url), { type: "module" });
                 const off = canvas.transferControlToOffscreen();
                 const post = (m: ToWorker, t?: Transferable[]) => worker.postMessage(m, t ?? []);
-                // onFirstFrame is only passed by Gallery cards, which don't read the frame-gap telemetry
+                // Gallery cards pass onFirstFrame and don't read the frame-gap telemetry
                 post({ type: "init", canvas: off, stats: onFirstFrame ? false : undefined }, [off]);
-                if (onFirstFrame) {
-                    worker.onmessage = (e: MessageEvent<{ type: string }>) => {
-                        if (e.data?.type === "ready" || e.data?.type === "error") {
-                            worker.onmessage = null;
-                            firstFrame.current?.();
-                        }
-                    };
-                }
+                worker.onmessage = (e: MessageEvent<{ type: string }>) => {
+                    if (e.data?.type === "ready") {
+                        worker.onmessage = null;
+                        signalReady();
+                    } else if (e.data?.type === "error") {
+                        worker.onmessage = null;
+                        setMode("main");
+                    }
+                };
                 post({ type: "set", seq: 1, config, pxW });
                 canvas.setAttribute("data-engine", "worker");
                 const stop = onVisible((v) => post({ type: "visible", visible: v }));
+                // If the worker never answers, remount on the main thread (a transferred canvas can't be reused).
+                const t = window.setTimeout(() => { if (!signalled) setMode("main"); }, 800);
                 return () => {
+                    window.clearTimeout(t);
                     stop();
                     worker.terminate();
                 };
@@ -188,7 +200,7 @@ function LivePixelCanvas({ config, width, height, className, restartKey, dprCap,
         const r = eng.set(config, pxW);
         canvas.setAttribute("data-px", `${r.w}x${r.h}`);
         canvas.setAttribute("data-engine", "main");
-        firstFrame.current?.();
+        signalReady();
         const stop = onVisible((v) => eng.setVisible(v));
         return () => {
             stop();
@@ -196,8 +208,8 @@ function LivePixelCanvas({ config, width, height, className, restartKey, dprCap,
         };
         // config is captured via `key`
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [key, width, height, restartKey, dprCap]);
-    return <canvas ref={ref} role="img" aria-hidden className={className} data-testid="pixel-live" style={{ width, height, maxWidth: "none", display: "block" }} />;
+    }, [key, width, height, restartKey, dprCap, mode]);
+    return <canvas key={mode} ref={ref} role="img" aria-hidden className={className} data-testid="pixel-live" style={{ width, height, maxWidth: "none", display: "block" }} />;
 }
 
 /** Renders a still or live thumb that matches the main preview, without putting live SVG filters in the DOM. */
@@ -241,7 +253,13 @@ export const PixelImg = memo(function PixelImg({ config, size, className, restar
         [smooth],
     );
     useEffect(() => {
-        if (!run) setLiveReady(false);
+        if (!run) {
+            setLiveReady(false);
+            return;
+        }
+        // Don't leave the still stuck on top if the worker never posts "ready" (iOS Safari).
+        const t = window.setTimeout(() => setLiveReady(true), 500);
+        return () => window.clearTimeout(t);
     }, [run]);
 
     if (run) {
@@ -273,47 +291,107 @@ export function useInView(ref: RefObject<Element | null>, enabled: boolean, opts
         if (!el) return;
         const io = new IntersectionObserver(([e]) => setV(!!e?.isIntersecting), { threshold, rootMargin });
         io.observe(el);
-        return () => io.disconnect();
+        const margin = Number.parseFloat(rootMargin) || 0;
+        const check = () => {
+            const r = el.getBoundingClientRect();
+            const top = -margin, bottom = window.innerHeight + margin;
+            const inter = Math.max(0, Math.min(r.bottom, bottom) - Math.max(r.top, top));
+            setV(inter / Math.max(1, r.height) >= threshold);
+        };
+        check();
+        window.addEventListener("scroll", check, { capture: true, passive: true });
+        window.addEventListener("resize", check);
+        const scroller = el.closest("[data-testid=gallery]");
+        scroller?.addEventListener("scroll", check, { passive: true });
+        return () => {
+            io.disconnect();
+            window.removeEventListener("scroll", check, { capture: true });
+            window.removeEventListener("resize", check);
+            scroller?.removeEventListener("scroll", check);
+        };
     }, [enabled, ref, threshold, rootMargin]);
     return enabled && v;
 }
 
-// True while the page is being scrolled (a scroll event in the last SCROLL_IDLE_MS). Cards read it only while they are on screen.
-const SCROLL_IDLE_MS = 140;
-let scrollingNow = false;
-let scrollTimer = 0;
-const scrollSubs = new Set<() => void>();
-const setScrolling = (v: boolean) => {
-    if (scrollingNow === v) return;
-    scrollingNow = v;
-    scrollSubs.forEach((f) => f());
-};
-if (typeof window !== "undefined") {
-    window.addEventListener(
-        "scroll",
-        () => {
-            setScrolling(true);
-            window.clearTimeout(scrollTimer);
-            scrollTimer = window.setTimeout(() => setScrolling(false), SCROLL_IDLE_MS);
-        },
-        { capture: true, passive: true },
-    );
+// True while the scroll position is still changing. We watch the *position*, not just scroll events: iOS can keep
+// firing scroll (URL bar, bounce) after the page has stopped, which used to leave "scrolling" stuck on and new cards as stills.
+const SETTLE_MS = 180;
+let movingNow = false;
+let settleTimer = 0;
+let lastKey = "";
+let boundGallery: Element | null = null;
+const moveSubs = new Set<() => void>();
+
+function getScrollKey() {
+    const se = document.scrollingElement;
+    const g = boundGallery ?? document.querySelector("[data-testid=gallery]");
+    const inner = g && g.scrollHeight > g.clientHeight + 1 ? `${(g as HTMLElement).scrollTop}` : "0";
+    return `${se?.scrollTop ?? 0}|${se?.scrollLeft ?? 0}|${inner}`;
 }
-const subscribeScroll = (f: () => void) => {
-    scrollSubs.add(f);
-    return () => void scrollSubs.delete(f);
+
+function setMoving(v: boolean) {
+    if (movingNow === v) return;
+    movingNow = v;
+    moveSubs.forEach((f) => f());
+}
+
+function armSettle() {
+    window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+        const next = getScrollKey();
+        if (next !== lastKey) {
+            lastKey = next;
+            armSettle();
+            return;
+        }
+        setMoving(false);
+    }, SETTLE_MS);
+}
+
+// Only treat it as scrolling when the position actually changed. iOS keeps firing scroll events
+// after the page has stopped (URL bar, bounce); resetting the timer on those would leave cards as stills.
+function onPossibleScroll() {
+    bindGallery();
+    const key = getScrollKey();
+    if (key === lastKey) return;
+    lastKey = key;
+    setMoving(true);
+    armSettle();
+}
+
+function bindGallery() {
+    const g = document.querySelector("[data-testid=gallery]");
+    if (g && g !== boundGallery) {
+        boundGallery?.removeEventListener("scroll", onPossibleScroll);
+        boundGallery = g;
+        g.addEventListener("scroll", onPossibleScroll, { passive: true });
+    }
+}
+
+if (typeof window !== "undefined") {
+    const opts: AddEventListenerOptions = { capture: true, passive: true };
+    window.addEventListener("scroll", onPossibleScroll, opts);
+    document.addEventListener("scroll", onPossibleScroll, opts);
+    window.addEventListener("touchmove", onPossibleScroll, opts);
+    window.addEventListener("scrollend", armSettle, opts);
+    bindGallery();
+}
+
+const getMoving = () => movingNow;
+const subscribeMove = (f: () => void) => {
+    moveSubs.add(f);
+    bindGallery();
+    return () => void moveSubs.delete(f);
 };
+
 /**
  * Scrolling state for a card. `active` = the card is on screen; off-screen cards always read false, so they don't re-render
  * every time a scroll starts or stops. Gallery cards use it so a card flying past in a fast scroll stays a still (a live canvas
  * means a worker, a GPU canvas and a React re-render, all thrown away a moment later) and goes live once the page settles.
  */
 export function useScrolling(active: boolean) {
-    return useSyncExternalStore(
-        subscribeScroll,
-        () => active && scrollingNow,
-        () => false,
-    );
+    const moving = useSyncExternalStore(subscribeMove, getMoving, () => false);
+    return active && moving;
 }
 
 /** Grant one of a limited number of live-canvas slots. Off-screen or overflow cards should pass want=false. */
