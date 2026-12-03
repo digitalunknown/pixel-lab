@@ -106,7 +106,7 @@ const BAKES: Record<string, Bake> = {
     "loader:triangle": { grid: 9, color: BAKE_COLORS.red, duration: 1.45, stillPhase: 0, showOff: false },
     "loader:fireworks": { grid: 11, color: BAKE_COLORS.yellow, duration: 1.7, stillPhase: 0.55, showOff: false },
     "loader:pond": { grid: 17, color: BAKE_COLORS.blue, duration: 2.8, stillPhase: 0.5, showOff: false },
-    "loader:aventador": { cols: 15, rows: 7, color: BAKE_COLORS.red, duration: 2, showOff: false },
+    "loader:aventador": { cols: 16, rows: 9, color: BAKE_COLORS.red, duration: 2, showOff: false },
     "loader:globe": { grid: 9, color: BAKE_COLORS.white, duration: 2.8, showOff: false },
 
     // Arrows and chevrons need 9×9 to read as arrows; simpler marks can be tighter.

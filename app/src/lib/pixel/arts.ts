@@ -825,9 +825,10 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
         label: "Aventador",
         prim: () => ({}),
         params: [],
-        // One Aventador taillight: three 5-tall chevrons pointing right, joined by a
-        // horizontal spine on the middle row through all three tips, with 2-col gaps
-        // between the arms. 11×5 motif, centered on the grid (fits the 13×7 bake).
+        // One Aventador taillight: three identical 5-tall chevrons pointing right, joined
+        // by a horizontal spine on the middle row through all three tips, with 2-col gaps
+        // between the arms. 11×5 motif, centered on the 16×9 bake (3-col / 2-row margin
+        // so the right chevron's top arm and tip are not tight against the edge).
         mask: (c: Config) => {
             const motif = [
                 ".#...#...#.",

@@ -10,6 +10,13 @@
 
 
 
+## v2.48 — Aventador right chevron no longer tight against the top (Peter t338u)
+- Aventador moves from 15×7 to **16×9**. The 11×5 motif (three identical 5-tall chevrons joined by a middle-row spine) is unchanged and already had every arm, point and tip in the bitmap. On 15×7 it only had 1 empty row above the top arms and 2 columns after the right tip, so the top of the right chevron — the top-right peak and the upper point of the tip, the top-right of the motif — still sat tight against the edge. v2.45's width-only bump fixed the right tip's column count, not the tight top margin. 16×9 centres the motif with even **3-column and 2-row** margins (L3 R3 T2 B2). Export, Save and Remix carry 16×9.
+- The gallery card well, glow padding and tiled-bitmap cap were checked and are not what was clipping it: the 16×9 art is 90×55 at the 5px pitch, centred in the 176px well with plenty of room and no overflow crop. Other examples that hug the grid edge (Earth, Rain, patterns, the clock matrix, etc.) do so on purpose and are not the same bug; they were left alone.
+- Tests: tools/ui-test-v248.cjs (all passed), including a node-side check that the three chevrons are identical complete 2×5 `>` shapes, that no lit cell lands outside the grid, and that margins stay at least 2/3. Shots: /workspace/pixel-lab/review/v248/aventador-frames.png (16 phases of the taillight cycle), aventador-mobile-card.png, aventador-mobile-well.png, desktop-gallery.png.
+- Deployed dpl_9J4x2CsJ2sadkS9wNYvZB68kqKNQ (production) -> https://pixel-lab-taupe.vercel.app  assets index-DEcm20ki.js / index-Cq7UlnqZ.css / preview-worker-CUfdB8ha.js
+- Honest weak spots: the chevrons are still the compact 5-tall, 2-column outline with a shared spine, so they stay a small mark in the tall 176px well. During the early sweep the right chevron is still lighting up (that's the taillight cycle, not a clip). The stylized clock "1" still has a small base bar (unchanged).
+
 ## v2.47 — brighter Plasma lightning (Peter t337u)
 - Plasma stays 15×15, Pulse (`#f92edc` → `#811fee` → `#001af5`, off `#3a2458`), and 100% glow. The tendrils now sit at near-full intensity (about 0.88–1.0) all the way to the tip, with only a slight edge falloff. Flicker dips to 0.8 instead of 0.18, and bolt envelopes are snappier, so mid-bolt and tip cells no longer look like a dim glowing ball next to the core.
 - The example `floor` is 0 (was the inherited BASE 0.25), so glow lift and overlay alpha match occupancy instead of crushing mid/tip/glass cells. Off-dot colour is unchanged — showOff is already off, so raising it would not help.
