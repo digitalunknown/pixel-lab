@@ -164,7 +164,7 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("marquee", "Marquee", "marquee", "marquee", { glow: 1, duration: 16, easing: "steps", showOff: true, cols: 43, rows: 9, colors: ["#ffd000"], colorOff: "#2a2a20", dotShape: "square", text: DEFAULT_MARQUEE_TEXT, stagger: 0, floor: 0 }),
     L("clock", "Local time", "clock", "clock", { glow: 1, duration: 2, easing: "steps", showOff: true, cols: 29, rows: 7, colors: ["#c8f000"], colorOff: "#222818", dotShape: "square", stagger: 0, floor: 0 }),
     L("weather", "Weather", "weather", "weather", { glow: 1, duration: 9, showOff: false, cols: 15, rows: 15, colors: ["#ffd000"], colorOff: "#1a1e24", dotShape: "round" }),
-    L("plasma", "Plasma", "plasma", "plasma", { glow: 1, duration: 2.4, showOff: false, cols: 15, rows: 15, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid", dotShape: "round" }),
+    L("plasma", "Plasma", "plasma", "plasma", { glow: 1, duration: 2.4, showOff: false, floor: 0, cols: 15, rows: 15, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid", dotShape: "round" }),
     L("lava", "Lava lamp", "lava", "lava", { glow: 1, duration: 5, showOff: false, cols: 11, rows: 19, colors: ["#ff4a12"], colorOff: "#1a0808", dotShape: "round" }),
     L("globe", "Earth", "globe", "globe", { glow: 0.7, duration: 8, stagger: 0, direction: "right", floor: 0, easing: "linear", dotShape: "round", cols: 17, rows: 17, ...EARTH_COLOR_STATE }),
 ];

@@ -198,15 +198,16 @@ function boltEnvelope(t: number, t0: number, dur: number, seed: number): number 
     const u = ((t - t0) % 1 + 1) % 1;
     if (u >= dur) return 0;
     const x = u / dur;
-    const atk = 0.14, rel = 0.28;
+    const atk = 0.08, rel = 0.16;
     let env = 1;
     if (x < atk) env = x / atk;
     else if (x > 1 - rel) env = (1 - x) / rel;
     const n = 18;
     const f = t * n + seed * 0.13;
     const i = Math.floor(f);
-    const a = hash(i, seed, 3) > 0.22 ? 1 : 0.18;
-    const b = hash(i + 1, seed, 3) > 0.22 ? 1 : 0.18;
+    // Dips stay bright — lightning flickers, it doesn't fade to a dim smear.
+    const a = hash(i, seed, 3) > 0.2 ? 1 : 0.8;
+    const b = hash(i + 1, seed, 3) > 0.2 ? 1 : 0.8;
     const w = f - i;
     const s = w * w * (3 - 2 * w);
     return env * (a * (1 - s) + b * s);
@@ -269,8 +270,13 @@ function lineOcc(gx: number, gy: number, segs: Seg[], R: number, r: number, env:
     if (env < 0.04 || !segs.length) return 0;
     let dmin = 9;
     for (const s of segs) dmin = Math.min(dmin, distSeg(gx, gy, s[0], s[1], s[2], s[3]));
-    const width = fat * (0.62 - 0.18 * Math.min(1, r / Math.max(0.001, R)));
-    return Math.max(0, 1 - dmin / Math.max(0.2, width)) * env;
+    // Keep tendrils nearly full-bright all the way to the tip; only the very
+    // edge of the stroke falls off, and even that stays well above a dim smear.
+    const width = fat * (0.74 - 0.06 * Math.min(1, r / Math.max(0.001, R)));
+    const spine = Math.max(0, 1 - dmin / Math.max(0.22, width));
+    if (spine <= 0 || env <= 0.04) return 0;
+    const held = 0.88 + 0.12 * env;
+    return (0.9 + 0.1 * spine) * held;
 }
 
 /**
@@ -291,13 +297,14 @@ export function plasmaDots(cfg: Config, easing: Easing): SpecialDot[] {
             if (r > R + 0.35) continue;
             const oAt = (t: number) => {
                 let o = 0;
-                const coreR = R * 0.3;
+                const coreR = R * 0.26;
                 if (r <= coreR) {
                     const fall = 1 - r / coreR;
-                    const pulse = 0.9 + 0.1 * Math.sin(t * TAU * 2.2);
-                    o = Math.max(o, (0.78 + 0.22 * fall) * pulse);
+                    const pulse = 0.92 + 0.08 * Math.sin(t * TAU * 2.2);
+                    o = Math.max(o, (0.9 + 0.1 * fall) * pulse);
                 }
-                if (Math.abs(r - R) <= 0.62 && r <= R + 0.2) o = Math.max(o, 0.28);
+                // Thinner, modestly brighter glass — visible, but always under the bolts.
+                if (Math.abs(r - R) <= 0.4 && r <= R + 0.12) o = Math.max(o, 0.45);
                 for (const b of PLASMA_BOLTS) {
                     const env = boltEnvelope(t, b.t0, b.dur, b.seed);
                     if (env < 0.04) continue;
@@ -306,11 +313,11 @@ export function plasmaDots(cfg: Config, easing: Easing): SpecialDot[] {
                 for (const a of PLASMA_ARCS) {
                     const env = boltEnvelope(t, a.t0, a.dur, a.seed);
                     if (env < 0.04) continue;
-                    o = Math.max(o, lineOcc(gx, gy, boltSegments(cx, cy, R, a.ang, a.seed, t, 0, true), R, r, env, 0.85));
+                    o = Math.max(o, lineOcc(gx, gy, boltSegments(cx, cy, R, a.ang, a.seed, t, 0, true), R, r, env, 0.95));
                 }
                 return Math.min(1, o);
             };
-            // Gradient along the tendril: 0 at the core, 1 at the glass edge.
+            // Pulse from core (pink) to tip (electric blue). Occupancy, not a shorter map, keeps tips bright.
             const fill = plasmaAt(pal, Math.min(1, r / Math.max(0.001, R)));
             out.push({ gx, gy, fill, overlay: true, p: 0, stops: sampleCurve(oAt, easing, 48) });
         }

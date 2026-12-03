@@ -10,6 +10,16 @@
 
 
 
+## v2.47 — brighter Plasma lightning (Peter t337u)
+- Plasma stays 15×15, Pulse (`#f92edc` → `#811fee` → `#001af5`, off `#3a2458`), and 100% glow. The tendrils now sit at near-full intensity (about 0.88–1.0) all the way to the tip, with only a slight edge falloff. Flicker dips to 0.8 instead of 0.18, and bolt envelopes are snappier, so mid-bolt and tip cells no longer look like a dim glowing ball next to the core.
+- The example `floor` is 0 (was the inherited BASE 0.25), so glow lift and overlay alpha match occupancy instead of crushing mid/tip/glass cells. Off-dot colour is unchanged — showOff is already off, so raising it would not help.
+- Tips still use the full Pulse map out to electric blue `#001af5`. They read brighter because occupancy is high, not because the gradient was shortened. The core is slightly smaller and hotter so the orb is less of a blob.
+- The glass rim is thinner (`|r−R| ≤ 0.4`) and brighter at occupancy 0.45 (was 0.28 on a wider ring). It stays clearly under the bolts at ~1.0. Export, Save and Remix carry Pulse, glow 1, and floor 0.
+- Chrome gallery perf (1440×900 DPR 2, 3s): unthrottled 60.6 fps, TaskDuration 50ms, no long tasks. At 4× CPU: 60.0 fps, TaskDuration 1181ms, no long tasks. Profile: review/v247/profile-v247-local.json. 4× TaskDuration is higher than v2.46's 817ms but still 60 fps with no long tasks.
+- Tests: tools/ui-test-v247.cjs (all passed). Shots: /workspace/pixel-lab/review/v247/plasma-frames.png, plasma-compare.png (side-by-side with v2.46), desktop-gallery.png.
+- Deployed dpl_Gaaas9zm4LNVsirC6X93jWBnXnmb (production) -> https://pixel-lab-taupe.vercel.app  assets index-T8q4QPD9.js / index-Cq7UlnqZ.css / preview-worker-CUfdB8ha.js
+- Honest weak spots: the dotted glass ring is thinner than v2.46 but still a fairly complete circle, so some frames keep a radial, orb-like silhouette. On 15×15 the forks stay coarse, and a few tendrils are only one dot wide. Electric-blue tips are brighter than before but still darker than the pink core — that is the Pulse map, not leftover occupancy falloff. Short bolts can still be read against the rim. The clock's stylized 3×5 "1" still has a small base bar (unchanged). The SVG+CSS clock export is still a still of the time at export.
+
 ## v2.46 — Plasma lightning + Pulse gradient, tight 3×5 clock (Peter t335u, t336u)
 - Plasma is redrawn as a crackling orb instead of a rotating star. A bright core holds the centre; jagged, branching tendrils flicker irregularly and fork out to a faint glass rim; tendril tips jump from frame to frame; short-lived arcs flash and die. It stays 15×15 at 100% glow, and is much brighter than the v2.45 version.
 - Colour is the Builder **Pulse** gradient (`#f92edc` → `#811fee` → `#001af5`, off `#3a2458`). Mapping is along the tendril from core to tip (radial distance from the centre): hot pink at the core, violet mid-bolt, electric blue at the tips and glass. Pulse was the pick because it is the existing purple-pink-blue electric palette and reads as plasma without inventing a new one. Export, Save and Remix carry the full three-colour palette.

@@ -76,6 +76,7 @@ type Bake = {
     colors?: string[];
     colorOff?: string;
     colorMap?: ColorMap;
+    floor?: number;
 };
 
 /**
@@ -157,7 +158,7 @@ const BAKES: Record<string, Bake> = {
     "more:marquee": { cols: 43, rows: 9, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
     "more:clock": { cols: 29, rows: 7, color: BAKE_COLORS.lime, duration: 2, showOff: true },
     "more:weather": { cols: 15, rows: 15, color: BAKE_COLORS.yellow, duration: 9, showOff: false },
-    "more:plasma": { cols: 15, rows: 15, duration: 2.4, showOff: false, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid" },
+    "more:plasma": { cols: 15, rows: 15, duration: 2.4, showOff: false, floor: 0, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid" },
     "more:lava": { cols: 11, rows: 19, color: "#ff4a12", duration: 5, showOff: false },
     "more:globe": { grid: 17, duration: 8, showOff: false },
     "loader:think": { cols: 7, rows: 5, color: "#e8e8ee", duration: 1.5, showOff: false, glow: 0.4 },
@@ -195,6 +196,7 @@ function bake(id: string, base: Config): { config: Config; stillPhase?: number }
     }
     if (b.duration != null) next.duration = b.duration;
     if (b.showOff != null) next.showOff = b.showOff;
+    if (b.floor != null) next.floor = b.floor;
     else if (id.startsWith("icon:")) next.showOff = false;
     const clamped = clampConfig(next);
     let config = withGalleryGlow(clamped);
