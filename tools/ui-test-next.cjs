@@ -19,6 +19,16 @@ function checkV307() {
   }
 }
 
+function checkV313() {
+  const { execSync } = require("child_process");
+  try {
+    const out = execSync("npx esbuild tools/check-v313-entry.ts --bundle --platform=node --format=cjs --outfile=/tmp/check-v313.cjs && node /tmp/check-v313.cjs", { cwd: __dirname + "/..", encoding: "utf8" });
+    ok(true, "v3.0.13 defaults: 60% glow, Marquee and Local time off, colors and Aventador hex", (out || "").trim().split("\n").pop());
+  } catch (e) {
+    ok(false, "v3.0.13 default checks", String((e && e.stdout) || (e && e.stderr) || e));
+  }
+}
+
 function checkV306() {
   const { execSync } = require("child_process");
   try {
@@ -163,8 +173,19 @@ async function gallery(eng) {
       ok(st.cardLum > st.pageLum + 0.002 && st.cardLum < st.secondaryLum - 0.002, `${tag} card is slightly darker than bg-secondary, still lighter than the page`, JSON.stringify({ card: +st.cardLum.toFixed(4), secondary: +st.secondaryLum.toFixed(4), page: +st.pageLum.toFixed(4) }));
       const cols = await p.$$eval("[data-testid=gallery-card]", (cs) => new Set(cs.slice(0, 9).map((c) => Math.round(c.getBoundingClientRect().left))).size);
       ok(cols === 3, `${tag} 3-column grid on desktop`, String(cols));
+      const title = (await p.locator("[data-testid=app-title]").innerText()).trim();
+      ok(title === "Pixel Lab", `${tag} header is just Pixel Lab`, title);
+      const tagline = await p.evaluate(() => !!Array.from(document.querySelectorAll("header span, header p")).find((el) => /Animated dot-matrix/i.test(el.textContent || "")));
+      ok(!tagline, `${tag} header has no tagline`);
+      const remix = p.locator("[data-example='more:lava'] [data-testid=gallery-remix]");
+      const hidden = await remix.evaluate((el) => getComputedStyle(el).opacity);
+      ok(Number(hidden) < 0.2, `${tag} Open in Builder is hidden until hover`, hidden);
+      await p.locator("[data-example='more:lava']").hover();
+      await p.waitForTimeout(200);
+      const shown = await remix.evaluate((el) => getComputedStyle(el).opacity);
+      ok(Number(shown) > 0.8, `${tag} Open in Builder appears on hover`, shown);
       // open in builder
-      await p.click("[data-example='more:lava'] [data-testid=gallery-remix]");
+      await remix.click();
       await p.waitForURL(/builder\?example=more%3Alava|builder\?example=more:lava/);
       ok(true, `${tag} card opens the Builder on that example`);
     } else {
@@ -473,7 +494,7 @@ const play = (url, env, label) => {
 (async () => {
   if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) { await builder(eng); await builderPhone(eng); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "gallery") { for (const eng of ["chromium", "webkit"]) await gallery(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
-  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); checkV306(); checkV307(); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); checkV306(); checkV307(); checkV313(); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "play") {
     play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
     play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");
@@ -493,6 +514,7 @@ const play = (url, env, label) => {
     ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip");
     checkV306();
     checkV307();
+    checkV313();
   }
   play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
   play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");

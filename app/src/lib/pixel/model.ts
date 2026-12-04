@@ -1,7 +1,7 @@
 import { buildMask } from "./arts";
 import { hash } from "./rand";
 import { RHYTHM_BY_ID, barwaveOrigin, barwaveStops, fireworksStops, flyoutShift, flyoutStops, meterStops, sampleStops, taillightStops } from "./rhythms";
-import { flameDots, fireworksHaloDots, globeDots, heartbeatDots, isBattery, isBatteryFull, isBatteryLow, isColorLocked, isFlame, isGlobe, isHeartbeat, isPacman, isPond, isRocket, isSonar, isUfo, isUsFlag, pacmanDots, pondStops, rocketDots, sonarDots, usflagDots } from "./special";
+import { flameDots, FIREWORK_HOT, fireworksHaloDots, globeDots, heartbeatDots, isBattery, isBatteryFull, isBatteryLow, isColorLocked, isFlame, isGlobe, isHeartbeat, isPacman, isPond, isRocket, isSonar, isUfo, isUsFlag, pacmanDots, pondStops, rocketDots, sonarDots, usflagDots } from "./special";
 import { clockDots, isClock, isMarquee, marqueeDots } from "./text-arts";
 import { batteryFullDots, batteryLowDots, isLava, isPlasma, isThink, isUpload, isWeather, lavaDots, plasmaDots, thinkDots, ufoDots, uploadDots, weatherDots } from "./scene-arts";
 import type { Config, Dot, Model, Stop } from "./types";
@@ -431,6 +431,23 @@ export function buildModel(cfg: Config): Model {
             }
             const pos = cellAt(d.gx, d.gy);
             lit.push({ x: pos.x, y: pos.y, p: d.p ?? 0, m: 1, fill: d.fill, ci, overlay: d.overlay || undefined });
+        }
+        // Hot cores: the gold body never reached a full-bright peak, so a short
+        // near-white overlay lights only when occupancy is already high (t400u).
+        const cores = lit.filter((d) => !d.overlay);
+        for (const d of cores) {
+            if (d.ci == null) continue;
+            const src = curves[d.ci] ?? [];
+            const stops: Stop[] = src.map((st) => ({ t: st.t, o: Math.max(0, Math.min(1, (st.o - 0.55) / 0.45)) }));
+            if (!stops.some((st) => st.o > 0.05)) continue;
+            const sig = stops.map((st) => `${st.t}:${st.o}`).join("|") + "|hot";
+            let ci = keys.get(sig);
+            if (ci == null) {
+                ci = curves.length;
+                keys.set(sig, ci);
+                curves.push(stops);
+            }
+            lit.push({ x: d.x, y: d.y, p: d.p ?? 0, m: 1, fill: FIREWORK_HOT, ci, overlay: true });
         }
     }
 

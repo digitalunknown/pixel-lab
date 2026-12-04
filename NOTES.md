@@ -28,6 +28,14 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.13 — Gallery defaults, coloured glow, fireworks peaks (Peter t400u, t401u)
+- Default glow is 60% for every gallery card and its Builder defaults, except Marquee and Local time, which load with glow off (0%). The glow clamp now allows 0 (it used to snap 0 up to 5%). Turning Glow back on in the Builder from 0 jumps the amount to 60%. The slider still goes to 150%.
+- Glow stays the colour of the pixel that emits it. The flag's muddy white haze came from additively blurring premultiplied RGB and clamping each channel at 255, so red + white (or blue + white) clipped toward white. The blur now sums in float and packs with unpremultiplied chroma, so overlapping glows keep their hue. Soft bleed at stripe edges remains, but it no longer washes out to white.
+- The header title is just "Pixel Lab"; the "Animated dot-matrix…" tagline is gone.
+- Local time uses the Marquee yellow (`#ffd000`). Typewriter and Wave use Breathe's white. Sparkle is white. Aventador defaults to the hex dot shape.
+- Fireworks peaks were dim because a dark halo overlay sat on the burst core, and the gold body (`#ffd000`) never reached a hot highlight. The halo now only sits around emitters, a near-white overlay lights the high-occupancy cores, and the fireworks glow lift is applied in float with the same chroma-preserving pack.
+- The gallery "Open in Builder" button appears on card hover and on keyboard focus-within. On touch devices with no hover, it stays visible (44px hit target). Cards get a super-subtle lighter tint on hover, mixing a little more `bg-secondary` with a short 150ms transition.
+
 ## v3.0.12 — Marquee N is a full-height lowercase n (Peter t399u)
 - The Marquee stays all caps, but the 3×5 N is now a full bar across the top with both legs down (`### / #.# / #.# / #.# / #.#`), like a lowercase n at full letter height. The diagonal from v3.0.11 is gone. This shape does not collide with any other clock-font glyph (the closest are O/0, which close the bottom, and A, which has a crossbar).
 

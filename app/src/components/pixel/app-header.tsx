@@ -35,10 +35,7 @@ export function AppHeader() {
                 <span data-testid="app-logo" data-bg="off" data-off="hidden" data-art="ring" className="inline-flex">
                     <PixelImg config={logoConfig} size={28} />
                 </span>
-                <div className="flex min-w-0 items-baseline gap-2">
-                    <h1 className="text-md font-semibold text-primary" data-testid="app-title">Pixel Lab</h1>
-                    <span className="hidden truncate text-sm text-tertiary sm:inline">Animated dot-matrix icons, loaders and patterns</span>
-                </div>
+                <h1 className="text-md font-semibold text-primary" data-testid="app-title">Pixel Lab</h1>
             </button>
             <nav data-testid="view-nav" className="justify-self-center">
                 <Tabs

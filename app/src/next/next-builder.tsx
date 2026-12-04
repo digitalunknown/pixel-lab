@@ -5,7 +5,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { FieldGroup, SliderField, SwitchField } from "@/components/pixel/fields";
-import { BAKE_COLORS, withPaletteColor } from "@/lib/pixel/catalog";
+import { BAKE_COLORS, GALLERY_GLOW, withPaletteColor } from "@/lib/pixel/catalog";
 import { DEFAULT_MARQUEE_TEXT } from "@/lib/pixel/pixel-font";
 import { buildModel } from "@/lib/pixel/model";
 import { clampConfig, viewCells } from "@/lib/pixel/presets";
@@ -310,7 +310,7 @@ export function NextBuilder() {
                 </Select>
                 <FieldGroup>
                     <SliderField label="Size" value={size} min={2} max={24} step={1} onChange={setSize} format={(v) => `${Math.round(v)}px`} />
-                    <SwitchField label="Glow" value={glowOn} onChange={setGlowOn} />
+                    <SwitchField label="Glow" value={glowOn} onChange={(v) => { setGlowOn(v); if (v && glow < 0.05) setGlow(GALLERY_GLOW); }} />
                     {glowOn && <SliderField label="Glow intensity" value={glow} min={0.05} max={1.5} step={0.05} onChange={setGlow} format={(v) => `${Math.round(v * 100)}%`} />}
                     {canToggleOff && <SwitchField label="Off pixels" value={showOff} onChange={setShowOff} />}
                     {!liveClock && <SliderField label="Speed" value={speed} min={0.25} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />}

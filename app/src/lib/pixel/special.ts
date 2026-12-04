@@ -1135,6 +1135,7 @@ export function heartbeatDots(cfg: Config, easing: Easing): SpecialDot[] {
 }
 
 export const FIREWORK_HALO = "#5a3a00";
+export const FIREWORK_HOT = "#fff8d0";
 
 /** Dim yellow falloff around the burst, crackle sparkles, and a faint launch-trail glow. */
 export function fireworksHaloDots(cfg: Config, easing: Easing): SpecialDot[] {
@@ -1184,6 +1185,9 @@ export function fireworksHaloDots(cfg: Config, easing: Easing): SpecialDot[] {
                 const o = grid[y][x];
                 if (o < 0.04) continue;
                 const d = Math.hypot(gx - x, gy - y);
+                // Halo belongs around the emitters, not on top of them — a dark overlay
+                // on the burst core was dimming the brightest pixel (t400u).
+                if (d < 0.51) continue;
                 const launchCol = Math.abs(x - fwMx) < 0.51 && y > fwMy;
                 const half = launchCol && t < 0.3 ? 2.15 : 2.45;
                 f = Math.max(f, o * Math.max(0, 1 - d / half) ** 2);

@@ -217,19 +217,25 @@ export function bakeConfig(cfg: Config): Baked {
                         a += tmp[o + 3] * w;
                     }
                     const o = obase + (sy * gw + sx) * 4;
-                    out[o] = Math.min(255, Math.round(r));
-                    out[o + 1] = Math.min(255, Math.round(g));
-                    out[o + 2] = Math.min(255, Math.round(bb));
-                    out[o + 3] = Math.min(255, Math.round(a));
+                    // Sum in float, then unpremultiply before packing so overlapping
+                    // colours keep their chroma instead of clipping toward white (t400u).
+                    if (cfg.rhythm === "fireworks") {
+                        r *= 1.85; g *= 1.85; bb *= 1.85; a *= 1.85;
+                    }
+                    if (a < 0.5) {
+                        out[o] = out[o + 1] = out[o + 2] = out[o + 3] = 0;
+                    } else {
+                        const aOut = Math.min(255, a);
+                        const s = aOut / a;
+                        out[o] = Math.max(0, Math.min(255, Math.round(r * s)));
+                        out[o + 1] = Math.max(0, Math.min(255, Math.round(g * s)));
+                        out[o + 2] = Math.max(0, Math.min(255, Math.round(bb * s)));
+                        out[o + 3] = Math.round(aOut);
+                    }
                 }
         };
         glowData = new Uint8Array(frames * gw * gh * 4);
         if (!clock) for (let f = 0; f < frames; f++) glowGrid(data, f * N * 8, glowData, f * gw * gh * 4);
-        // Fireworks (t361u): keep the yellow palette, but the burst and launch trail read dim at gallery size.
-        // glowPeak is already capped at 1, so we lift the pre-blurred glow texels instead (and clamp).
-        if (cfg.rhythm === "fireworks" && glowData) {
-            for (let i = 0; i < glowData.length; i++) glowData[i] = Math.min(255, Math.round(glowData[i] * 1.85));
-        }
     }
     const b: Baked = {
         key: JSON.stringify({ ...cfg, size: 0 }),

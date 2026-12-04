@@ -52,8 +52,8 @@ export const BAKE_COLORS = {
 export const GALLERY_PITCH = 5;
 export const GALLERY_DOT = GALLERY_PITCH * (DOT_SIZE / (DOT_SIZE + GAP)); // 3.75
 export const GALLERY_GAP = GALLERY_PITCH - GALLERY_DOT; // 1.25
-/** Glow intensity baked into every Gallery example. 1 is 100% on the Builder slider (the slider still goes to 1.5 / 150%). */
-export const GALLERY_GLOW = 1;
+/** Glow intensity baked into every Gallery example unless a bake overrides it. 0.6 is 60% on the Builder slider (the slider still goes to 1.5 / 150%). Marquee and Local time override this to 0. */
+export const GALLERY_GLOW = 0.6;
 
 /** Natural CSS width of an artwork at the gallery pitch (glow reserve included). */
 export function galleryArtSize(c: Pick<Config, "cols" | "rows" | "dotSize" | "gap" | "padding" | "glow">): number {
@@ -70,7 +70,7 @@ type Bake = {
     stillPhase?: number;
     /** When false, unlit dots are hidden so only the lit shape remains. Default true. */
     showOff?: boolean;
-    /** Override the gallery-wide 100% glow (e.g. a small, crisp thinking indicator). */
+    /** Override the gallery-wide 60% glow (e.g. a small, crisp thinking indicator, or 0 for Marquee / Local time). */
     glow?: number;
     /** Full 2–3 colour palette. Used instead of `color` when a Builder gradient is baked in. */
     colors?: string[];
@@ -88,18 +88,18 @@ const BAKES: Record<string, Bake> = {
     // Tiny 3×3 and 5×5 loaders read as small marks at the fixed gallery pitch.
     "loader:orbit": { grid: 5, color: BAKE_COLORS.blue, duration: 1.1, showOff: false },
     "loader:halo": { grid: 9, color: BAKE_COLORS.white, duration: 2.4, showOff: false },
-    "loader:sparkle": { grid: 13, color: BAKE_COLORS.yellow, duration: 1.6, showOff: false },
+    "loader:sparkle": { grid: 13, color: BAKE_COLORS.white, duration: 1.6, showOff: false },
     "loader:seek": { cols: 9, rows: 5, color: BAKE_COLORS.lime, duration: 1.05, stillPhase: 0.2, showOff: true },
     "loader:sonar": { grid: 11, color: BAKE_COLORS.lime, duration: 2, showOff: false },
     "loader:arrow": { grid: 9, color: BAKE_COLORS.red, duration: 1, showOff: false },
     "loader:typing": { cols: 9, rows: 3, color: BAKE_COLORS.white, duration: 0.85, stillPhase: 0.2, showOff: false },
     "loader:heartbeat": { grid: 9, color: BAKE_COLORS.red, duration: 1.4, showOff: false },
     "loader:equalizer": { cols: 9, rows: 5, color: BAKE_COLORS.lime, duration: 1.15, showOff: true },
-    "loader:wave": { cols: 9, rows: 5, color: BAKE_COLORS.blue, duration: 0.8, showOff: true },
+    "loader:wave": { cols: 9, rows: 5, color: BAKE_COLORS.white, duration: 0.8, showOff: true },
     "loader:spokes": { grid: 9, color: BAKE_COLORS.yellow, duration: 1.45, showOff: false },
     "loader:breathe": { grid: 9, color: BAKE_COLORS.white, duration: 3.2, stillPhase: 0, showOff: false },
     "loader:rain": { cols: 15, rows: 7, color: BAKE_COLORS.blue, duration: 1.35, showOff: true },
-    "loader:type": { cols: 15, rows: 5, color: BAKE_COLORS.lime, duration: 2.8, showOff: true },
+    "loader:type": { cols: 15, rows: 5, color: BAKE_COLORS.white, duration: 2.8, showOff: true },
     "loader:bullseye": { grid: 9, color: BAKE_COLORS.red, duration: 1.9, showOff: false },
     "loader:monitor": { cols: 15, rows: 5, color: BAKE_COLORS.lime, duration: 1.25, showOff: true },
     "loader:dna": { cols: 7, rows: 15, color: BAKE_COLORS.blue, duration: 2.1, showOff: false },
@@ -155,8 +155,8 @@ const BAKES: Record<string, Bake> = {
     "pattern:diamonds": { grid: 15, color: BAKE_COLORS.lime, duration: 2.4 },
     "pattern:rings": { grid: 9, color: BAKE_COLORS.blue, duration: 3 },
     "pattern:crosshatch": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
-    "more:marquee": { cols: 33, rows: 7, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
-    "more:clock": { cols: 29, rows: 7, color: BAKE_COLORS.lime, duration: 2, showOff: true },
+    "more:marquee": { cols: 33, rows: 7, color: BAKE_COLORS.yellow, duration: 16, showOff: true, glow: 0 },
+    "more:clock": { cols: 29, rows: 7, color: BAKE_COLORS.yellow, duration: 2, showOff: true, glow: 0 },
     "more:weather": { grid: 9, color: BAKE_COLORS.yellow, duration: 9, stillPhase: 0.08, showOff: false },
     "more:plasma": { grid: 9, duration: 2.4, stillPhase: 0.2, showOff: false, floor: 0, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid" },
     "more:lava": { grid: 9, color: "#ff4a12", duration: 5, stillPhase: 0.3, showOff: false, floor: 0 },
