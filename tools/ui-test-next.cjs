@@ -214,6 +214,16 @@ async function builder(eng) {
   ok(/\d+:\d/.test(chrome.time) && chrome.time.includes("/"), `${tag} seek shows current / total time`, chrome.time);
   ok(chrome.loopPressed === "true", `${tag} loop is an aria-pressed icon toggle`, String(chrome.loopPressed));
   ok(chrome.thumbR === "9999px" || chrome.thumbR === "50%" || parseFloat(chrome.thumbR) >= 4, `${tag} seek thumb is a round video-style handle`, chrome.thumbR);
+  const icons = await p.evaluate(() => {
+    const bar = document.querySelector("[data-testid=playback]");
+    const svg = bar?.querySelector("button[aria-label=Pause] svg, button[aria-label=Play] svg");
+    const cs = bar ? getComputedStyle(bar) : null;
+    const fill = svg ? (svg.getAttribute("fill") || getComputedStyle(svg).fill) : "";
+    const stroke = svg ? (svg.getAttribute("stroke") || getComputedStyle(svg).stroke) : "";
+    return { fill, stroke, borderTop: cs ? cs.borderTopWidth : "" };
+  });
+  ok(icons.fill && icons.fill !== "none" && (!icons.stroke || icons.stroke === "none" || icons.stroke === "rgba(0, 0, 0, 0)"), `${tag} play/pause icon is solid filled`, JSON.stringify(icons));
+  ok(icons.borderTop === "0px" || icons.borderTop === "0", `${tag} no divider above the player`, icons.borderTop);
   await p.getByRole("button", { name: "Pause" }).click();
   await p.waitForTimeout(400);
   const paused = await shot();

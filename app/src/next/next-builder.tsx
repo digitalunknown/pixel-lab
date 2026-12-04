@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "react-router";
-import { Play, Repeat01 } from "@untitledui/icons";
+import { Repeat01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
@@ -25,10 +25,16 @@ const SHAPES: { id: DotShape; label: string }[] = [
 ];
 const SWATCHES = Object.entries(BAKE_COLORS).map(([id, color]) => ({ id, color }));
 
-/** Bare pause bars — Untitled UI has Play, but Pause only comes boxed (PauseSquare / PauseCircle). */
+/** Solid filled media icons — Untitled UI's Play/Pause are stroke-only or boxed. */
+const PlayIcon = ({ className }: { className?: string }) => (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden className={className}>
+        <path d="M8 4.8v14.4l12-7.2L8 4.8Z" />
+    </svg>
+);
 const PauseIcon = ({ className }: { className?: string }) => (
-    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
-        <path d="M8 7v10M16 7v10" />
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden className={className}>
+        <rect x="6.5" y="5" width="4" height="14" rx="1" />
+        <rect x="13.5" y="5" width="4" height="14" rx="1" />
     </svg>
 );
 
@@ -215,12 +221,12 @@ export function NextBuilder() {
                     {box.w > 0 && <NextArt config={config} width={width} speed={speed} playing={liveClock || playing} loop={loop} handleRef={artHandle} testId="builder-preview" />}
                 </div>
                 {!liveClock && (
-                    <div className="flex shrink-0 items-center gap-3 border-t border-secondary px-4 py-3 sm:px-5" data-testid="playback">
+                    <div className="flex shrink-0 items-center gap-3 px-4 py-3 sm:px-5" data-testid="playback">
                         <Button
                             size="sm"
                             color="primary"
                             aria-label={playing ? "Pause" : "Play"}
-                            iconLeading={playing ? PauseIcon : Play}
+                            iconLeading={playing ? PauseIcon : PlayIcon}
                             onPress={() => setPlaying((p) => !p)}
                             className="min-h-11 min-w-11 shrink-0 bg-fg-primary shadow-none ring-0 before:hidden hover:bg-fg-primary *:data-icon:text-bg-primary sm:min-h-9 sm:min-w-9"
                         />
