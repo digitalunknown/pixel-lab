@@ -2,7 +2,7 @@ import { ART_BY_ID } from "./arts";
 import { RHYTHM_BY_ID } from "./rhythms";
 import { isDotShape } from "./dot-shape";
 import type { Config, Kind, Rhythm } from "./types";
-import { BATTERY_FULL_COLOR_STATE, BATTERY_LOW_COLOR_STATE, EARTH_COLOR_STATE, FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, SUBWAY_COLOR_STATE, UFO_COLOR_STATE, isBatteryFull, isBatteryLow, isFlame, isLegacySunset, isPacman, isRocket, isSubway, isUfo, isUsFlag } from "./special";
+import { BATTERY_FULL_COLOR_STATE, BATTERY_LOW_COLOR_STATE, EARTH_COLOR_STATE, FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, ORB_COLOR_STATE, SUBWAY_COLOR_STATE, UFO_COLOR_STATE, isBatteryFull, isBatteryLow, isFlame, isLegacySunset, isPacman, isOrb, isRocket, isSubway, isUfo, isUsFlag } from "./special";
 import { DEFAULT_MARQUEE_TEXT } from "./pixel-font";
 import { GRADIENT_PRESETS } from "./gradients";
 
@@ -81,6 +81,7 @@ export function withLockedColors(c: Config): Config {
     if (c.art === "battery-full" || isBatteryFull(c)) return { ...c, art: "battery-full", rhythm: "battery-full", ...BATTERY_FULL_COLOR_STATE };
     if (c.art === "battery-low" || isBatteryLow(c)) return { ...c, art: "battery-low", rhythm: "battery-low", ...BATTERY_LOW_COLOR_STATE };
     if (c.art === "subway" || isSubway(c)) return { ...c, art: "subway", rhythm: "subway", ...SUBWAY_COLOR_STATE };
+    if (c.art === "orb" || isOrb(c)) return { ...c, art: "orb", rhythm: "orb", ...ORB_COLOR_STATE };
     return c;
 }
 
@@ -176,10 +177,11 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("battery-full", "Battery full", "battery-full", "battery-full", { glow: 1, duration: 3.6, showOff: true, floor: 0, cols: 9, rows: 9, dotShape: "rounded", ...BATTERY_FULL_COLOR_STATE }),
     L("battery-low", "Battery low", "battery-low", "battery-low", { glow: 1, duration: 2.4, showOff: true, floor: 0, cols: 9, rows: 9, dotShape: "rounded", ...BATTERY_LOW_COLOR_STATE }),
     L("subway", "Subway", "subway", "subway", { glow: 0.6, duration: 6, easing: "linear", showOff: true, floor: 0, cols: 33, rows: 7, dotShape: "rounded", ...SUBWAY_COLOR_STATE }),
+    L("orb", "Thinking orb", "orb", "orb", { glow: 0.6, duration: 3.6, easing: "linear", showOff: false, floor: 0, cols: 17, rows: 17, dotShape: "round", ...ORB_COLOR_STATE }),
 ];
 
 /** Character / novelty loaders shown on the More tab of the preset picker. */
-export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame", "marquee", "clock", "weather", "plasma", "lava", "globe", "ufo", "battery-full", "battery-low", "subway"]);
+export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame", "marquee", "clock", "weather", "plasma", "lava", "globe", "ufo", "battery-full", "battery-low", "subway", "orb"]);
 export const MAIN_LOADER_PRESETS = LOADER_PRESETS.filter((p) => !MORE_LOADER_IDS.has(p.id));
 export const MORE_LOADER_PRESETS = LOADER_PRESETS.filter((p) => MORE_LOADER_IDS.has(p.id));
 
@@ -300,6 +302,7 @@ export function applyLoaderPreset(p: LoaderPreset, keep?: ColorState, dirty?: It
         p.id === "battery-full" ? BATTERY_FULL_COLOR_STATE :
         p.id === "battery-low" ? BATTERY_LOW_COLOR_STATE :
         p.id === "subway" ? SUBWAY_COLOR_STATE :
+        p.id === "orb" ? ORB_COLOR_STATE :
         null;
     const forcedColors = lockedColors;
     if (dirty != null && keep) {

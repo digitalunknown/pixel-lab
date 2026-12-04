@@ -166,6 +166,7 @@ const BAKES: Record<string, Bake> = {
     "more:battery-full": { grid: 9, duration: 3.6, stillPhase: 0.72, showOff: true, floor: 0 },
     "more:battery-low": { grid: 9, duration: 2.4, stillPhase: 0.12, showOff: true, floor: 0 },
     "more:subway": { cols: 33, rows: 7, duration: 6, stillPhase: 0.5, showOff: true, floor: 0 },
+    "more:orb": { grid: 17, duration: 3.6, stillPhase: 0.25, showOff: false, floor: 0 },
 };
 
 

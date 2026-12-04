@@ -107,12 +107,25 @@ export const SUBWAY_COLOR_STATE = {
 };
 export const isSubway = (c: Pick<Config, "art" | "rhythm">) => c.art === "subway" && c.rhythm === "subway";
 
-export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c) || isUfo(c) || isBattery(c) || isSubway(c) || (c.art === "globe" && c.rhythm === "globe");
+/** Agent thinking orb: violet → electric blue → cyan swirl with a hot near-white core, locked palette. */
+export const ORB_VIOLET = "#7a3cff";
+export const ORB_BLUE = "#2f6bff";
+export const ORB_CYAN = "#33d6ff";
+export const ORB_CORE = "#f2f8ff";
+export const ORB_OFF = "#14141c";
+export const ORB_COLOR_STATE = {
+    colors: [ORB_VIOLET, ORB_BLUE, ORB_CYAN],
+    colorOff: ORB_OFF,
+    colorMap: "grid" as const,
+};
+export const isOrb = (c: Pick<Config, "art" | "rhythm">) => c.art === "orb" && c.rhythm === "orb";
+
+export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c) || isUfo(c) || isBattery(c) || isSubway(c) || isOrb(c) || (c.art === "globe" && c.rhythm === "globe");
 export const lockedColorState = (c: Pick<Config, "art" | "rhythm">) =>
-    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : isUfo(c) ? UFO_COLOR_STATE : isBatteryFull(c) ? BATTERY_FULL_COLOR_STATE : isBatteryLow(c) ? BATTERY_LOW_COLOR_STATE : isSubway(c) ? SUBWAY_COLOR_STATE : (c.art === "globe" && c.rhythm === "globe") ? EARTH_COLOR_STATE : null;
+    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : isUfo(c) ? UFO_COLOR_STATE : isBatteryFull(c) ? BATTERY_FULL_COLOR_STATE : isBatteryLow(c) ? BATTERY_LOW_COLOR_STATE : isSubway(c) ? SUBWAY_COLOR_STATE : isOrb(c) ? ORB_COLOR_STATE : (c.art === "globe" && c.rhythm === "globe") ? EARTH_COLOR_STATE : null;
 
 export const isChoreographed = (c: Pick<Config, "rhythm">) =>
-    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar" || c.rhythm === "weather" || c.rhythm === "plasma" || c.rhythm === "lava" || c.rhythm === "think" || c.rhythm === "upload" || c.rhythm === "globe" || c.rhythm === "ufo" || c.rhythm === "battery-full" || c.rhythm === "battery-low" || c.rhythm === "subway";
+    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar" || c.rhythm === "weather" || c.rhythm === "plasma" || c.rhythm === "lava" || c.rhythm === "think" || c.rhythm === "upload" || c.rhythm === "globe" || c.rhythm === "ufo" || c.rhythm === "battery-full" || c.rhythm === "battery-low" || c.rhythm === "subway" || c.rhythm === "orb";
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 

@@ -2,7 +2,7 @@ import type { Config, Easing } from "./types";
 import { hash } from "./rand";
 import { GRADIENT_PRESETS } from "./gradients";
 import { darkenHex, haloDots, mixHex, sampleCurve } from "./halo";
-import { BATTERY_CASE, BATTERY_GREEN, BATTERY_GREEN_HOT, BATTERY_RED, BATTERY_RED_HOT, SUBWAY_COUPLER, SUBWAY_DOOR, SUBWAY_FRAME, SUBWAY_HIGH, SUBWAY_LIGHT, SUBWAY_LOW, SUBWAY_MID, SUBWAY_NOSE, SUBWAY_ROOF, SUBWAY_STRIPE, SUBWAY_TAIL, SUBWAY_WHEEL, SUBWAY_WINDOW, UFO_BEAM, UFO_BLUE, UFO_DOME, UFO_HULL, UFO_LIME, UFO_MAGENTA, UFO_WINDOW, type SpecialDot } from "./special";
+import { BATTERY_CASE, BATTERY_GREEN, BATTERY_GREEN_HOT, BATTERY_RED, BATTERY_RED_HOT, SUBWAY_COUPLER, SUBWAY_DOOR, SUBWAY_FRAME, SUBWAY_HIGH, SUBWAY_LIGHT, SUBWAY_LOW, SUBWAY_MID, SUBWAY_NOSE, SUBWAY_ROOF, SUBWAY_STRIPE, SUBWAY_TAIL, SUBWAY_WHEEL, SUBWAY_WINDOW, ORB_BLUE, ORB_CORE, ORB_CYAN, ORB_VIOLET, UFO_BEAM, UFO_BLUE, UFO_DOME, UFO_HULL, UFO_LIME, UFO_MAGENTA, UFO_WINDOW, type SpecialDot } from "./special";
 
 export const isWeather = (c: Pick<Config, "art" | "rhythm">) => c.art === "weather" && c.rhythm === "weather";
 export const isPlasma = (c: Pick<Config, "art" | "rhythm">) => c.art === "plasma" && c.rhythm === "plasma";
@@ -891,4 +891,54 @@ export function subwayDots(cfg: Config, easing: Easing): SpecialDot[] {
         }
     }
     return dots;
+}
+
+// ---------- Agent thinking orb: swirling violet/blue/cyan sphere with a hot core and a breathing pulse ----------
+/** Brightness, hue mix (violet/blue/cyan weights) and hot-core level for one orb cell at loop time t. */
+export function orbSample(gx: number, gy: number, t: number, cols: number, rows: number) {
+    const cx = (cols - 1) / 2, cy = (rows - 1) / 2;
+    const R0 = Math.min(cols, rows) / 2 - 0.9;
+    const breath = Math.sin(t * TAU); // one breath per loop
+    const R = R0 * (0.94 + 0.06 * breath);
+    const dx = gx - cx, dy = gy - cy;
+    const r = Math.hypot(dx, dy);
+    const edge = Math.max(0, Math.min(1, (R - r) / 1.4 + 0.5)); // soft rim: darker edge dots
+    const inner = Math.max(0, 1 - r / Math.max(0.001, R));
+    const B = edge * (0.42 + 0.58 * Math.pow(inner, 0.55)) * (0.86 + 0.14 * breath);
+    // Two-armed swirl rotating once per loop, twisted with radius.
+    const th = Math.atan2(dy, dx);
+    let h = (2 * th / TAU + 0.55 * (r / Math.max(1, R0)) - t) % 1;
+    if (h < 0) h += 1;
+    // Ping-pong violet → blue → cyan → blue → violet, so the swirl never has a hard cyan/violet seam.
+    const q = 2 * (1 - Math.abs(2 * h - 1)); // 0..2
+    const sm = (x: number) => x * x * (3 - 2 * x);
+    const blue = sm(Math.min(1, q)), cyan = sm(Math.max(0, q - 1));
+    // Hot core drifts on a small circle and swells with the breath.
+    const hx = cx + 1.1 * Math.cos(t * TAU), hy = cy - 0.9 + 0.8 * Math.sin(t * TAU);
+    const hd = Math.hypot(gx - hx, gy - hy);
+    const coreR = 3.2 + 0.7 * breath;
+    const core = edge * Math.max(0, Math.min(1, 1 - hd / coreR)) ** 0.9 * (0.85 + 0.15 * breath);
+    return { B, blue, cyan, core };
+}
+
+export function orbDots(cfg: Config, easing: Easing): SpecialDot[] {
+    const { cols, rows } = cfg;
+    const out: SpecialDot[] = [];
+    // Painter-style overlays: violet base, then blue, then cyan, then the hot core on top.
+    const layers: { fill: string; oAt: (gx: number, gy: number, t: number) => number }[] = [
+        { fill: ORB_VIOLET, oAt: (gx, gy, t) => orbSample(gx, gy, t, cols, rows).B },
+        { fill: ORB_BLUE, oAt: (gx, gy, t) => { const o = orbSample(gx, gy, t, cols, rows); return o.B * o.blue; } },
+        { fill: ORB_CYAN, oAt: (gx, gy, t) => { const o = orbSample(gx, gy, t, cols, rows); return o.B * o.cyan; } },
+        { fill: ORB_CORE, oAt: (gx, gy, t) => orbSample(gx, gy, t, cols, rows).core },
+    ];
+    for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+            for (const L of layers) {
+                const stops = sampleCurve((t) => L.oAt(gx, gy, t), easing, 72);
+                if (!stops.some((st) => st.o > 0.04)) continue;
+                out.push({ gx, gy, fill: L.fill, overlay: true, p: 0, stops });
+            }
+        }
+    }
+    return out;
 }

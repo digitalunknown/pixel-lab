@@ -1,6 +1,6 @@
 export type Kind = "loader" | "icon" | "pattern";
 export type DotShape = "square" | "rounded" | "round" | "diamond" | "hex" | "plus";
-export type Rhythm = "none" | "breathe" | "pulse" | "wave" | "scan" | "orbit" | "ripple" | "sparkle" | "typewriter" | "meter" | "barwave" | "taillight" | "flyout" | "fireworks" | "pacman" | "pond" | "usflag" | "flame" | "rocket" | "globe" | "marquee" | "clock" | "sonar" | "weather" | "plasma" | "lava" | "think" | "upload" | "ufo" | "battery-full" | "battery-low" | "subway";
+export type Rhythm = "none" | "breathe" | "pulse" | "wave" | "scan" | "orbit" | "ripple" | "sparkle" | "typewriter" | "meter" | "barwave" | "taillight" | "flyout" | "fireworks" | "pacman" | "pond" | "usflag" | "flame" | "rocket" | "globe" | "marquee" | "clock" | "sonar" | "weather" | "plasma" | "lava" | "think" | "upload" | "ufo" | "battery-full" | "battery-low" | "subway" | "orb";
 /** smooth = monotone-cubic through the rhythm's key points; linear = straight lines; steps = 4 held brightness levels. */
 export type Easing = "smooth" | "linear" | "steps";
 export type ColorMap = "motion" | "grid" | "scatter";
