@@ -29,13 +29,17 @@ async function gallery(eng) {
       const feed = document.querySelector("[data-testid=gallery-feed]");
       const nav = document.querySelector("[data-testid=view-nav]");
       const nr = nav.getBoundingClientRect();
+      const cs = getComputedStyle(feed);
       return {
-        maxW: getComputedStyle(feed).maxWidth,
+        maxW: cs.maxWidth,
         navOff: Math.abs((nr.left + nr.right) / 2 - window.innerWidth / 2),
+        colGap: cs.columnGap,
+        rowGap: cs.rowGap,
       };
     });
     ok(layout.maxW === "1600px", `${tag} gallery max width is 1600px`, layout.maxW);
     ok(layout.navOff < 8, `${tag} Gallery/Builder toggle is centered`, String(layout.navOff));
+    ok(layout.colGap === "4px" && layout.rowGap === "4px", `${tag} gallery card gap is 4px`, JSON.stringify({ col: layout.colGap, row: layout.rowGap }));
     const mode = await p.evaluate(() => window.__pixelNext.mode);
     ok(mode === "webgl2", `${tag} shared WebGL2 renderer`, mode);
     ok((await p.$$("[data-testid=gallery-card] canvas")).length === ORDER.length, `${tag} one plain 2D canvas per card (no per-card GL contexts/workers)`);
