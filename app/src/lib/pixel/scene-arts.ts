@@ -475,30 +475,57 @@ export function uploadDots(cfg: Config, easing: Easing): SpecialDot[] {
     return out;
 }
 
-// ---------- UFO: 9×9 saucer, ghostly hull, brighter lights, moderate glow (t379u) ----------
+// ---------- UFO: 9×9 saucer, L→R rim sweep, cone beam glow (t380u) ----------
 
-const UFO_LIGHTS: { gx: number; gy: number; fill: string }[] = [
-    { gx: 2, gy: 3, fill: UFO_LIME },
-    { gx: 4, gy: 3, fill: UFO_BLUE },
-    { gx: 6, gy: 3, fill: UFO_MAGENTA },
-];
+const UFO_SWEEP_COLORS = [UFO_LIME, UFO_BLUE, UFO_MAGENTA];
+/** All seven rim cells, leftmost to rightmost, colors cycling lime / cyan / magenta. */
+const UFO_LIGHTS: { gx: number; gy: number; fill: string }[] = [1, 2, 3, 4, 5, 6, 7].map((gx, i) => ({
+    gx,
+    gy: 3,
+    fill: UFO_SWEEP_COLORS[i % 3],
+}));
 
 const ufoTip = (gx: number, gy: number) => gx === 4 && gy === 1;
 const ufoWindow = (gx: number, gy: number) => gx === 4 && gy === 2;
 const ufoDome = (gx: number, gy: number) => gy === 2 && gx >= 3 && gx <= 5 && !ufoWindow(gx, gy);
 const ufoRim = (gx: number, gy: number) => gy === 3 && gx >= 1 && gx <= 7;
 const ufoBelly = (gx: number, gy: number) => gy === 4 && gx >= 2 && gx <= 6;
-const ufoBeam = (gx: number, gy: number) => gx === 4 && gy >= 6 && gy <= 8;
+const ufoBeamCore = (gx: number, gy: number) => gx === 4 && gy >= 6 && gy <= 8;
 
-/** The chasing light is fully on; the other two stay visibly colored so the rim never goes dark. */
-const ufoLightOn = (i: number, t: number) => ((Math.floor(t * 3) % 3) + 3) % 3 === i;
-const ufoLightOcc = (i: number, t: number) => (ufoLightOn(i, t) ? 1 : 0.55);
+/** Head travels left → right across the 7 rim lights, three sweeps per loop. */
+const ufoSweepHead = (t: number) => {
+    const n = UFO_LIGHTS.length;
+    return (((t * 3) % 1) + 1) % 1 * n;
+};
 
-/** Sparse center-column beam, separated from the hull by an empty row. Cells are fully on or off. */
-const ufoBeamOn = (gx: number, gy: number, t: number, seed: number) => {
-    if (!ufoBeam(gx, gy)) return 0;
-    const u = Math.sin(t * 14 + gy * 2.4 + hash(seed, gx, gy) * 4) * 0.5 + 0.5;
-    return u > 0.28 ? 1 : 0;
+/** Short fading trail behind the head; unlit dots stay off so the sweep reads clearly. */
+const ufoLightOcc = (i: number, t: number) => {
+    const n = UFO_LIGHTS.length;
+    const head = ufoSweepHead(t);
+    const d = (head - i + n) % n;
+    if (d > 2.05) return 0;
+    const o = Math.max(0, 1 - d / 1.85);
+    return Math.min(1, o * o * 0.2 + o * 0.8);
+};
+
+/** Core column is mostly on, with a gentle flicker. Separated from the hull by an empty row. */
+const ufoBeamCoreOn = (gx: number, gy: number, t: number, seed: number) => {
+    if (!ufoBeamCore(gx, gy)) return 0;
+    const u = Math.sin(t * 12 + gy * 1.8 + hash(seed, gx, gy) * 3) * 0.5 + 0.5;
+    return 0.72 + 0.28 * u;
+};
+
+/** Cone of light below the hull: strongest on the center column, widening and fading downward. */
+const ufoBeamField = (gx: number, gy: number, t: number, seed: number) => {
+    if (gy < 5.55) return 0;
+    const depth = gy - 5;
+    const half = 0.35 + depth * 0.5;
+    const dx = Math.abs(gx - 4);
+    if (dx > half + 0.25) return 0;
+    const edge = Math.max(0, 1 - Math.max(0, dx - 0.12) / (half + 0.08));
+    const fade = Math.max(0, 1 - (depth - 1) / 3.15);
+    const flick = 0.8 + 0.2 * Math.sin(t * 12 + gy * 1.9 + hash(seed, gx, 0) * 2);
+    return fade * edge * edge * flick;
 };
 
 const ufoNearestLight = (gx: number, gy: number) => {
@@ -515,7 +542,7 @@ export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
     const solid = sampleCurve(() => 1, easing, 2);
     const dots: SpecialDot[] = [];
     const add = (gx: number, gy: number, fill: string, oAt: (t: number) => number, overlay = false) => {
-        const stops = sampleCurve(oAt, easing, 24);
+        const stops = sampleCurve(oAt, easing, 36);
         if (!stops.some((st) => st.o > 0.04)) return;
         dots.push({ gx, gy, fill, overlay, p: 0, stops });
     };
@@ -529,7 +556,7 @@ export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
                 const L = UFO_LIGHTS[i];
                 if (gx === L.gx && gy === L.gy) add(gx, gy, L.fill, (t) => ufoLightOcc(i, t), true);
             }
-            add(gx, gy, UFO_BEAM, (t) => ufoBeamOn(gx, gy, t, seed), true);
+            add(gx, gy, UFO_BEAM, (t) => ufoBeamCoreOn(gx, gy, t, seed), true);
         }
     }
 
@@ -546,15 +573,7 @@ export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
         const d = Math.min(Math.hypot(gx - 4, gy - 2), Math.hypot(gx - 4, gy - 1) * 1.08);
         return Math.max(0, 1 - d / 1.45) ** 2;
     };
-    const beamField = (gx: number, gy: number, t: number) => {
-        let f = 0;
-        for (let y = 6; y <= 8; y++) {
-            if (!ufoBeamOn(4, y, t, seed)) continue;
-            const d = Math.hypot(gx - 4, gy - y);
-            f = Math.max(f, Math.max(0, 1 - d / 1.35) ** 2);
-        }
-        return f;
-    };
+    const beamField = (gx: number, gy: number, t: number) => ufoBeamField(gx, gy, t, seed);
 
     const halo = haloDots(cols, rows, easing, lightField, [
         {
@@ -572,10 +591,15 @@ export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
         },
         {
             fieldAt: beamField,
-            fill: darkenHex(UFO_BEAM, 0.15),
-            oAt: (f) => (f > 0.2 ? Math.min(0.34, ((f - 0.2) / 0.65) * 0.34) : 0),
+            fill: darkenHex(UFO_BEAM, 0.28),
+            oAt: (f) => (f > 0.1 ? Math.min(0.42, ((f - 0.1) / 0.7) * 0.42) : 0),
         },
-    ], { samples: 24, minOcc: 0.08 });
+        {
+            fieldAt: beamField,
+            fill: UFO_BEAM,
+            oAt: (f) => (f > 0.28 ? Math.min(0.5, ((f - 0.28) / 0.55) * 0.5) : 0),
+        },
+    ], { samples: 36, minOcc: 0.08 });
 
     return [...dots, ...halo];
 }
