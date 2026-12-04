@@ -86,19 +86,19 @@ export const isBatteryLow = (c: Pick<Config, "art" | "rhythm">) => c.art === "ba
 export const isBattery = (c: Pick<Config, "art" | "rhythm">) => isBatteryFull(c) || isBatteryLow(c);
 
 /** Brushed stainless NYC subway (R142/R160-ish), locked on the Subway preset. */
-export const SUBWAY_ROOF = "#5a5f66";
-export const SUBWAY_HIGH = "#c8ccd4";
-export const SUBWAY_MID = "#8d939c";
-export const SUBWAY_LOW = "#5c626a";
-export const SUBWAY_DOOR = "#747a82";
-export const SUBWAY_FRAME = "#2a2c30";
-export const SUBWAY_WINDOW = "#f0e2b8";
-export const SUBWAY_STRIPE = "#ee352e";
-export const SUBWAY_NOSE = "#4a4e54";
-export const SUBWAY_LIGHT = "#fff6d0";
-export const SUBWAY_TAIL = "#a01c28";
-export const SUBWAY_COUPLER = "#6a6e74";
-export const SUBWAY_WHEEL = "#1a1a1c";
+export const SUBWAY_ROOF = "#97a2b0"; // mid cool steel
+export const SUBWAY_HIGH = "#f4f7fb"; // near-white silver highlight
+export const SUBWAY_MID = "#97a2b0";
+export const SUBWAY_LOW = "#4a5462"; // dark belly
+export const SUBWAY_DOOR = "#6a7380";
+export const SUBWAY_FRAME = "#262a32";
+export const SUBWAY_WINDOW = "#ffd45c"; // saturated warm light, not cream-gray
+export const SUBWAY_STRIPE = "#ff3a32";
+export const SUBWAY_NOSE = "#4a5462";
+export const SUBWAY_LIGHT = "#fff8d6";
+export const SUBWAY_TAIL = "#ff3a32";
+export const SUBWAY_COUPLER = "#6a7380";
+export const SUBWAY_WHEEL = "#3a404c";
 export const SUBWAY_OFF = "#16161a";
 export const SUBWAY_COLOR_STATE = {
     colors: [SUBWAY_HIGH, SUBWAY_WINDOW, SUBWAY_STRIPE],
