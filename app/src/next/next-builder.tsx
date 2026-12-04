@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "react-router";
-import { PauseCircle, Play } from "@untitledui/icons";
+import { Play, Repeat01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
@@ -24,6 +24,105 @@ const SHAPES: { id: DotShape; label: string }[] = [
     { id: "plus", label: "Plus" },
 ];
 const SWATCHES = Object.entries(BAKE_COLORS).map(([id, color]) => ({ id, color }));
+
+/** Bare pause bars — Untitled UI has Play, but Pause only comes boxed (PauseSquare / PauseCircle). */
+const PauseIcon = ({ className }: { className?: string }) => (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+        <path d="M8 7v10M16 7v10" />
+    </svg>
+);
+
+function formatSeekTime(s: number) {
+    const t = Math.max(0, s);
+    const m = Math.floor(t / 60);
+    const sec = t - m * 60;
+    return `${m}:${sec.toFixed(1).padStart(4, "0")}`;
+}
+
+/** Video-style seek bar: a thin track, a filled played portion, a thumb that grows on hover/drag, and a time readout. */
+function SeekBar({ value, max, onChange }: { value: number; max: number; onChange: (t: number) => void }) {
+    const barRef = useRef<HTMLDivElement>(null);
+    const dragging = useRef(false);
+    const [active, setActive] = useState(false);
+    const period = Math.max(0.001, max);
+    const pct = Math.max(0, Math.min(100, (value / period) * 100));
+    const at = (clientX: number) => {
+        const r = barRef.current!.getBoundingClientRect();
+        const u = r.width <= 0 ? 0 : (clientX - r.left) / r.width;
+        return Math.max(0, Math.min(period, u * period));
+    };
+    const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragging.current = true;
+        setActive(true);
+        onChange(at(e.clientX));
+    };
+    const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+        if (!dragging.current) return;
+        onChange(at(e.clientX));
+    };
+    const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+        if (!dragging.current) return;
+        dragging.current = false;
+        setActive(false);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    };
+    return (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div
+                ref={barRef}
+                role="slider"
+                tabIndex={0}
+                aria-label="Seek"
+                aria-valuemin={0}
+                aria-valuemax={period}
+                aria-valuenow={value}
+                aria-valuetext={`${formatSeekTime(value)} of ${formatSeekTime(period)}`}
+                data-testid="seek"
+                data-dragging={active || undefined}
+                className="group relative flex h-11 min-w-0 flex-1 cursor-pointer items-center outline-hidden focus-visible:ring-2 focus-visible:ring-brand sm:h-8"
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                onKeyDown={(e) => {
+                    const step = period / 200;
+                    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+                        e.preventDefault();
+                        onChange(Math.min(period, value + step));
+                    }
+                    if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        onChange(Math.max(0, value - step));
+                    }
+                    if (e.key === "Home") {
+                        e.preventDefault();
+                        onChange(0);
+                    }
+                    if (e.key === "End") {
+                        e.preventDefault();
+                        onChange(period);
+                    }
+                }}
+            >
+                <span aria-hidden className="pointer-events-none absolute inset-x-0 h-1 rounded-full bg-fg-quaternary/25" />
+                <span aria-hidden className="pointer-events-none absolute left-0 h-1 rounded-full bg-fg-primary" style={{ width: `${pct}%` }} />
+                <span
+                    aria-hidden
+                    data-seek-thumb
+                    className={cx(
+                        "pointer-events-none absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-primary shadow-sm transition-transform",
+                        active ? "scale-150" : "scale-0 group-hover:scale-125 group-focus-visible:scale-125",
+                    )}
+                    style={{ left: `${pct}%` }}
+                />
+            </div>
+            <span className="shrink-0 text-xs tabular-nums text-tertiary" data-testid="seek-time">
+                {formatSeekTime(value)} / {formatSeekTime(period)}
+            </span>
+        </div>
+    );
+}
 
 /** Minimal Builder for the ported examples: example, Color, size, display text, dot shape, glow, speed, and playback. */
 export function NextBuilder() {
@@ -116,29 +215,28 @@ export function NextBuilder() {
                     {box.w > 0 && <NextArt config={config} width={width} speed={speed} playing={liveClock || playing} loop={loop} handleRef={artHandle} testId="builder-preview" />}
                 </div>
                 {!liveClock && (
-                    <div className="flex shrink-0 items-center gap-2 border-t border-secondary px-4 py-3 sm:gap-3 sm:px-5" data-testid="playback">
+                    <div className="flex shrink-0 items-center gap-3 border-t border-secondary px-4 py-3 sm:px-5" data-testid="playback">
                         <Button
                             size="sm"
-                            color="secondary"
+                            color="primary"
                             aria-label={playing ? "Pause" : "Play"}
-                            iconLeading={playing ? PauseCircle : Play}
+                            iconLeading={playing ? PauseIcon : Play}
                             onPress={() => setPlaying((p) => !p)}
-                            className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+                            className="min-h-11 min-w-11 shrink-0 bg-fg-primary shadow-none ring-0 before:hidden hover:bg-fg-primary *:data-icon:text-bg-primary sm:min-h-9 sm:min-w-9"
                         />
-                        <div className="min-w-0 flex-1">
-                            <SliderField
-                                label="Seek"
-                                value={Math.min(period, seek)}
-                                min={0}
-                                max={period}
-                                step={period / 200}
-                                onChange={onSeek}
-                                format={(v) => `${v.toFixed(2)}s`}
-                            />
-                        </div>
-                        <div className="w-28 shrink-0 sm:w-32">
-                            <SwitchField label="Loop" value={loop} onChange={setLoop} />
-                        </div>
+                        <SeekBar value={Math.min(period, seek)} max={period} onChange={onSeek} />
+                        <Button
+                            size="sm"
+                            color="tertiary"
+                            aria-label="Loop"
+                            aria-pressed={loop}
+                            iconLeading={Repeat01}
+                            onPress={() => setLoop((v) => !v)}
+                            className={cx(
+                                "min-h-11 min-w-11 shrink-0 shadow-none ring-0 before:hidden sm:min-h-9 sm:min-w-9",
+                                loop ? "bg-secondary text-primary *:data-icon:text-primary" : "text-fg-quaternary hover:text-fg-quaternary_hover *:data-icon:text-fg-quaternary",
+                            )}
+                        />
                     </div>
                 )}
             </div>
@@ -146,26 +244,27 @@ export function NextBuilder() {
                 <Select size="sm" variant="pill" label="Example" items={examples.map((e) => ({ id: e.id, label: e.name }))} selectedKey={id} onSelectionChange={(k) => setId(String(k))}>
                     {(item) => <Select.Item {...item} />}
                 </Select>
-                <div className="flex flex-col gap-1.5" data-testid="pick-color">
-                    <span className="text-sm font-medium text-secondary">Color{locked ? " (fixed palette)" : ""}</span>
-                    <div className="flex gap-2">
-                        {SWATCHES.map((s) => {
-                            const on = !locked && (color ?? base.config.colors[0]).toLowerCase() === s.color;
-                            return (
-                                <button
-                                    key={s.id}
-                                    type="button"
-                                    aria-label={s.id}
-                                    aria-pressed={on}
-                                    disabled={locked}
-                                    onClick={() => setColor(s.color)}
-                                    className={cx("size-11 rounded-full ring-offset-2 ring-offset-bg-primary outline-hidden focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-30 sm:size-8", on && "ring-2 ring-white")}
-                                    style={{ background: s.color }}
-                                />
-                            );
-                        })}
+                {!locked && (
+                    <div className="flex flex-col gap-1.5" data-testid="pick-color">
+                        <span className="text-sm font-medium text-secondary">Color</span>
+                        <div className="flex gap-2">
+                            {SWATCHES.map((s) => {
+                                const on = (color ?? base.config.colors[0]).toLowerCase() === s.color;
+                                return (
+                                    <button
+                                        key={s.id}
+                                        type="button"
+                                        aria-label={s.id}
+                                        aria-pressed={on}
+                                        onClick={() => setColor(s.color)}
+                                        className={cx("size-11 rounded-full ring-offset-2 ring-offset-bg-primary outline-hidden focus-visible:ring-2 focus-visible:ring-brand sm:size-8", on && "ring-2 ring-white")}
+                                        style={{ background: s.color }}
+                                    />
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
+                )}
                 {isMarquee(base.config) && <div data-testid="display-text"><Input size="sm" label="Display text" value={text} onChange={setText} /></div>}
                 <Select size="sm" variant="pill" label="Dot shape" items={SHAPES} selectedKey={shape} onSelectionChange={(k) => setShape(k as DotShape)}>
                     {(item) => <Select.Item {...item} />}
@@ -174,9 +273,8 @@ export function NextBuilder() {
                     <SliderField label="Size" value={size} min={2} max={24} step={1} onChange={setSize} format={(v) => `${Math.round(v)}px`} />
                     <SwitchField label="Glow" value={glowOn} onChange={setGlowOn} />
                     {glowOn && <SliderField label="Glow intensity" value={glow} min={0.05} max={1.5} step={0.05} onChange={setGlow} format={(v) => `${Math.round(v * 100)}%`} />}
-                    <SliderField label="Speed" value={speed} min={0.25} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />
+                    {!liveClock && <SliderField label="Speed" value={speed} min={0.25} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />}
                 </FieldGroup>
-                <p className="text-xs text-tertiary">Export, save and the full editor come back in a later pass.</p>
             </aside>
         </div>
     );

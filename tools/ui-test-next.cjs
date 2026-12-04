@@ -156,18 +156,35 @@ async function builder(eng) {
   await step("dot shape", async () => { await p.getByRole("button", { name: /Dot shape/ }).click(); await p.getByRole("option", { name: "Square" }).click(); });
   await step("color", async () => { await p.click("button[aria-label=blue]"); });
   ok((await p.getByText("Colour").count()) === 0, `${tag} Colour was renamed to Color`);
-  ok((await p.getByText("Color", { exact: true }).count()) + (await p.getByText("Color (fixed palette)", { exact: true }).count()) >= 1, `${tag} Color label`);
+  ok((await p.getByText("Color", { exact: true }).count()) >= 1, `${tag} Color label`);
+  ok((await p.getByText("Color (fixed palette)").count()) === 0, `${tag} no disabled Color (fixed palette) label`);
+  ok((await p.getByText(/Export, save/i).count()) === 0, `${tag} no export placeholder`);
   await step("size", async () => { await p.getByRole("slider", { name: "Size" }).focus(); for (let i = 0; i < 10; i++) await p.keyboard.press("ArrowRight"); });
   await step("speed", async () => { await p.getByRole("slider", { name: "Speed" }).focus(); for (let i = 0; i < 12; i++) await p.keyboard.press("ArrowRight"); });
   await step("glow off", async () => { await p.getByRole("switch", { name: /Glow/ }).click({ force: true }); });
   await step("example", async () => { await p.getByRole("button", { name: /Example/ }).click(); await p.getByRole("option", { name: "Aventador" }).click(); });
+
+  // hidden-when-inapplicable: Color, Speed, transport, Display text (t366u)
+  const pick = async (name) => { await p.getByRole("button", { name: /Example/ }).click(); await p.getByRole("option", { name }).click(); await p.waitForTimeout(900); };
+  await pick("Rocket");
+  ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Rocket (fixed palette)`);
+  ok(await p.getByRole("slider", { name: "Speed" }).isVisible(), `${tag} Speed still shows for Rocket`);
+  await pick("US Flag");
+  ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for US Flag`);
+  await pick("Pac-Man");
+  ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Pac-Man`);
+  await pick("Local time");
+  ok((await p.getByTestId("playback").count()) === 0, `${tag} transport is hidden for the live clock`);
+  ok((await p.getByRole("slider", { name: "Speed" }).count()) === 0, `${tag} Speed is hidden for the live clock`);
+  ok(await p.getByTestId("pick-color").isVisible(), `${tag} Color still shows for Local time`);
+  ok((await p.getByTestId("display-text").count()) === 0, `${tag} Display text is hidden when the example is not Marquee`);
 
   // playback + loop (no freezeAt, so the preview actually moves)
   await p.goto(base + "builder?example=loader:heartbeat", { waitUntil: "networkidle" });
   await p.waitForTimeout(1200);
   ok(await p.getByRole("button", { name: "Pause" }).isVisible(), `${tag} play/pause control`);
   ok(await p.getByRole("slider", { name: "Seek" }).isVisible(), `${tag} seek bar`);
-  ok(await p.getByRole("switch", { name: "Loop" }).isVisible(), `${tag} loop toggle`);
+  ok(await p.getByRole("button", { name: "Loop" }).isVisible(), `${tag} loop toggle`);
   const pos = await p.evaluate(() => {
     const preview = document.querySelector("[data-testid=preview]");
     const stage = document.querySelector("[data-testid=stage]");
@@ -177,6 +194,26 @@ async function builder(eng) {
     return { inPreview: preview.contains(playback), inControls: controls.contains(playback), belowStage: br.top >= sr.bottom - 2, atBottom: Math.abs(br.bottom - pr.bottom) <= 2 };
   });
   ok(pos.inPreview && !pos.inControls && pos.belowStage && pos.atBottom, `${tag} transport sits at the bottom of the preview`, JSON.stringify(pos));
+  const chrome = await p.evaluate(() => {
+    const seek = document.querySelector("[data-testid=seek]");
+    const thumb = document.querySelector("[data-seek-thumb]");
+    const loop = document.querySelector("[data-testid=playback] button[aria-label=Loop]");
+    const play = document.querySelector("[data-testid=playback] button[aria-label=Pause], [data-testid=playback] button[aria-label=Play]");
+    const cs = (el) => el ? getComputedStyle(el) : null;
+    const p = play ? cs(play) : null;
+    const s = seek ? cs(seek) : null;
+    return {
+      time: document.querySelector("[data-testid=seek-time]")?.textContent ?? "",
+      loopPressed: loop?.getAttribute("aria-pressed"),
+      playBg: p ? p.backgroundColor : "",
+      playRing: p ? `${p.boxShadow} | ${p.border} | ${p.outline}` : "",
+      seekH: seek ? seek.getBoundingClientRect().height : 0,
+      thumbR: thumb ? cs(thumb).borderRadius : "",
+    };
+  });
+  ok(/\d+:\d/.test(chrome.time) && chrome.time.includes("/"), `${tag} seek shows current / total time`, chrome.time);
+  ok(chrome.loopPressed === "true", `${tag} loop is an aria-pressed icon toggle`, String(chrome.loopPressed));
+  ok(chrome.thumbR === "9999px" || chrome.thumbR === "50%" || parseFloat(chrome.thumbR) >= 4, `${tag} seek thumb is a round video-style handle`, chrome.thumbR);
   await p.getByRole("button", { name: "Pause" }).click();
   await p.waitForTimeout(400);
   const paused = await shot();
@@ -215,7 +252,7 @@ async function builderPhone(eng) {
   await p.waitForTimeout(1200);
   ok(await p.getByRole("button", { name: "Pause" }).isVisible(), `${tag} play/pause control`);
   ok(await p.getByRole("slider", { name: "Seek" }).isVisible(), `${tag} seek bar`);
-  ok(await p.getByRole("switch", { name: "Loop" }).isVisible(), `${tag} loop toggle`);
+  ok(await p.getByRole("button", { name: "Loop" }).isVisible(), `${tag} loop toggle`);
   const pos = await p.evaluate(() => {
     const preview = document.querySelector("[data-testid=preview]");
     const stage = document.querySelector("[data-testid=stage]");
