@@ -1,7 +1,7 @@
 import { GALLERY_EXAMPLES } from "../app/src/lib/pixel/catalog";
 import { buildModel } from "../app/src/lib/pixel/model";
 import { isColorLocked } from "../app/src/lib/pixel/special";
-import { batteryGeom, isBatteryInterior, isBatteryNub, isBatteryOutline } from "../app/src/lib/pixel/scene-arts";
+import { batteryGeom, isBatteryBlink, isBatteryInterior, isBatteryNub, isBatteryOutline } from "../app/src/lib/pixel/scene-arts";
 
 function occ(m: any, tNorm: number, d: any) {
     const stops = m.curves[d.ci] ?? m.stops ?? [];
@@ -60,9 +60,10 @@ if (low.config.colors[0] !== "#ff2a2a") fail("low red", low.config.colors);
 if (full.config.colors[2] !== "#f0f1f5" || low.config.colors[2] !== "#f0f1f5") fail("case should be near-white", [full.config.colors, low.config.colors]);
 
 const g = batteryGeom(9, 9);
-if (g.nubX0 !== 7 || g.nubX1 !== 7 || g.nubY !== 3) fail("nub should be 1 dot on the right, vertically centered", g);
-if (g.bodyX0 !== 1 || g.bodyX1 !== 6 || g.bodyY0 !== 2 || g.bodyY1 !== 5) fail("body should be 6x4, centered", g);
+if (g.nubX0 !== 7 || g.nubX1 !== 7 || g.nubY0 !== 3 || g.nubY1 !== 4) fail("nub should be 2 dots tall on the right, aligned with the interior", g);
+if (g.bodyX0 !== 1 || g.bodyX1 !== 6 || g.bodyY0 !== 2 || g.bodyY1 !== 5) fail("body should be 6x4, horizontally centered, leftover row below", g);
 if (g.inCols !== 4 || g.inRows !== 2) fail("interior 4x2", g);
+if (g.nubY0 !== g.inY0 || g.nubY1 !== g.inY1) fail("nub should line up with the interior rows", g);
 
 const full0 = gridOcc("more:battery-full", 0);
 const fullHold = gridOcc("more:battery-full", 0.72);
@@ -103,21 +104,25 @@ if (midRight > midLeft) fail("fill should be left-to-right, not right-to-left", 
 
 const lowOn = gridOcc("more:battery-low", 0.1);
 const lowOff = gridOcc("more:battery-low", 0.35);
-const blink = { x: g.inX0, y: g.nubY };
-let litInteriorOn = 0, litInteriorOff = 0, outlineOn = 0, outlineOff = 0;
+let litInteriorOn = 0, litInteriorOff = 0, outlineOn = 0, outlineOff = 0, blinkOn = 0, blinkOffHot = 0, blinkH = 0;
 for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
     if (isBatteryOutline(g, x, y)) {
         outlineOn = Math.max(outlineOn, lowOn.g[y][x]);
         outlineOff = Math.max(outlineOff, lowOff.g[y][x]);
     }
-    if (isBatteryInterior(g, x, y) && !(x === blink.x && y === blink.y)) {
+    if (isBatteryBlink(g, x, y)) {
+        blinkH++;
+        if (lowOn.g[y][x] > 0.8) blinkOn++;
+        if (lowOff.g[y][x] > 0.2) blinkOffHot++;
+    } else if (isBatteryInterior(g, x, y)) {
         if (lowOn.g[y][x] > 0.4) litInteriorOn++;
         if (lowOff.g[y][x] > 0.4) litInteriorOff++;
     }
 }
-if (lowOn.g[blink.y][blink.x] < 0.8) fail("low blink cell should be on at t=0.1", lowOn.g[blink.y][blink.x]);
-if (lowOff.g[blink.y][blink.x] > 0.2) fail("low blink cell should be off at t=0.35", lowOff.g[blink.y][blink.x]);
-if (litInteriorOn !== 0 || litInteriorOff !== 0) fail("only one interior cell should ever light on low", { litInteriorOn, litInteriorOff });
+if (blinkH !== 2) fail("low blink should be 1x2, filling the interior height", blinkH);
+if (blinkOn !== 2) fail("both blink cells should be on at t=0.1", blinkOn);
+if (blinkOffHot !== 0) fail("both blink cells should be off at t=0.35", blinkOffHot);
+if (litInteriorOn !== 0 || litInteriorOff !== 0) fail("only the left interior column should light on low", { litInteriorOn, litInteriorOff });
 if (outlineOn < 0.9 || outlineOff < 0.9) fail("low outline should stay on while blinking", { outlineOn, outlineOff });
 
 // Energy must stay inside the case: no lit (including overlay) dots outside outline+interior.
@@ -143,11 +148,12 @@ if (process.env.DUMP) {
 
 console.log("PASS", JSON.stringify({
     grid: "9x9",
-    nub: `row ${g.nubY} cols ${g.nubX0}-${g.nubX1}`,
+    nub: `rows ${g.nubY0}-${g.nubY1} col ${g.nubX0}`,
+    body: `cols ${g.bodyX0}-${g.bodyX1} rows ${g.bodyY0}-${g.bodyY1}`,
     interior: `${g.inCols}x${g.inRows}`,
     midOn,
     midLeft,
     midRight,
     hold: interiorH,
-    blink: [blink.x, blink.y],
+    blink: `${g.inX0},${g.inY0}-${g.inY1}`,
 }));

@@ -604,7 +604,7 @@ export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
     return [...dots, ...halo];
 }
 
-// ---------- Batteries: 9×9 horizontal cell, right nub, energy contained inside (t391u–t395u) ----------
+// ---------- Batteries: 9×9 horizontal cell, 2-dot terminal, energy contained inside (t391u–t396u) ----------
 
 export type BatteryGeom = {
     cols: number;
@@ -613,7 +613,8 @@ export type BatteryGeom = {
     bodyX1: number;
     bodyY0: number;
     bodyY1: number;
-    nubY: number;
+    nubY0: number;
+    nubY1: number;
     nubX0: number;
     nubX1: number;
     inX0: number;
@@ -624,30 +625,36 @@ export type BatteryGeom = {
     inRows: number;
 };
 
-/** Horizontal battery, 6×4 body and a 1-dot nub on the right, centered on the grid. */
+/** Horizontal 6×4 body and a 2-dot terminal on the right. Centered on the grid,
+ *  including the nub. A 4-tall body can't sit on the exact middle of 9 rows, so
+ *  the leftover row goes below (body rows 2–5 on a 9×9). The 2-dot nub lines up
+ *  with the 2-tall interior. */
 export function batteryGeom(cols: number, rows: number): BatteryGeom {
     const bodyW = Math.min(6, Math.max(4, cols - 3));
     const bodyH = Math.min(4, Math.max(3, rows - 4));
+    const nubH = Math.min(2, Math.max(1, bodyH - 2));
     const totalW = bodyW + 1;
     const bodyX0 = Math.floor((cols - totalW) / 2);
     const bodyX1 = bodyX0 + bodyW - 1;
+    // Odd leftover rows go below so the battery sits as close to center as it can.
     const bodyY0 = Math.floor((rows - bodyH) / 2);
     const bodyY1 = bodyY0 + bodyH - 1;
     const nubX0 = Math.min(cols - 1, bodyX1 + 1);
     const nubX1 = nubX0;
-    const nubY = bodyY0 + Math.floor((bodyH - 1) / 2);
+    const nubY0 = bodyY0 + Math.floor((bodyH - nubH) / 2);
+    const nubY1 = nubY0 + nubH - 1;
     const inX0 = bodyX0 + 1;
     const inX1 = bodyX1 - 1;
     const inY0 = bodyY0 + 1;
     const inY1 = bodyY1 - 1;
     return {
-        cols, rows, bodyX0, bodyX1, bodyY0, bodyY1, nubY, nubX0, nubX1,
+        cols, rows, bodyX0, bodyX1, bodyY0, bodyY1, nubY0, nubY1, nubX0, nubX1,
         inX0, inX1, inY0, inY1, inCols: inX1 - inX0 + 1, inRows: inY1 - inY0 + 1,
     };
 }
 
 export const isBatteryNub = (g: BatteryGeom, gx: number, gy: number) =>
-    gy === g.nubY && gx >= g.nubX0 && gx <= g.nubX1;
+    gy >= g.nubY0 && gy <= g.nubY1 && gx >= g.nubX0 && gx <= g.nubX1;
 
 export const isBatteryOutline = (g: BatteryGeom, gx: number, gy: number) => {
     if (isBatteryNub(g, gx, gy)) return true;
@@ -674,11 +681,9 @@ export function batteryFillOcc(g: BatteryGeom, gx: number, gy: number, t: number
     return base + amp * wave;
 }
 
-/** Leftmost interior cell, aligned with the nub when that row is inside the well. */
-const blinkCell = (g: BatteryGeom) => ({
-    gx: g.inX0,
-    gy: g.inY0 <= g.nubY && g.nubY <= g.inY1 ? g.nubY : g.inY0 + Math.floor(g.inRows / 2),
-});
+/** Leftmost interior column, 1 wide × the full interior height (2 dots on 9×9). */
+export const isBatteryBlink = (g: BatteryGeom, gx: number, gy: number) =>
+    isBatteryInterior(g, gx, gy) && gx === g.inX0;
 
 /** Two on/off blinks per loop, slightly longer on than off so the low cell reads. */
 export function batteryBlinkOcc(t: number): number {
@@ -713,9 +718,11 @@ function fillField(g: BatteryGeom, gx: number, gy: number, t: number) {
 
 function blinkField(g: BatteryGeom, gx: number, gy: number, t: number) {
     if (!isBatteryInterior(g, gx, gy)) return 0;
-    const c = blinkCell(g);
     const o = batteryBlinkOcc(t);
-    const d = Math.hypot(gx - c.gx, gy - c.gy);
+    let d = Infinity;
+    for (let y = g.inY0; y <= g.inY1; y++) {
+        d = Math.min(d, Math.hypot(gx - g.inX0, gy - y));
+    }
     return o * Math.max(0, 1 - d / 1.45) ** 2;
 }
 
@@ -733,8 +740,6 @@ function batteryDots(cfg: Config, easing: Easing, kind: "full" | "low"): Special
     const caseFill = BATTERY_CASE;
     const energy = kind === "full" ? BATTERY_GREEN : BATTERY_RED;
     const energyHot = kind === "full" ? BATTERY_GREEN_HOT : BATTERY_RED_HOT;
-    const blink = blinkCell(g);
-
     for (let gy = 0; gy < g.rows; gy++) {
         for (let gx = 0; gx < g.cols; gx++) {
             if (isBatteryOutline(g, gx, gy)) dots.push({ gx, gy, fill: caseFill, overlay: false, p: 0, stops: solid });
@@ -742,7 +747,7 @@ function batteryDots(cfg: Config, easing: Easing, kind: "full" | "low"): Special
                 add(gx, gy, energy, (t) => batteryFillOcc(g, gx, gy, t));
                 add(gx, gy, energyHot, (t) => batterySparkleOcc(g, gx, gy, t, seed), true);
             }
-            if (kind === "low" && gx === blink.gx && gy === blink.gy) {
+            if (kind === "low" && isBatteryBlink(g, gx, gy)) {
                 add(gx, gy, energy, (t) => batteryBlinkOcc(t));
             }
         }

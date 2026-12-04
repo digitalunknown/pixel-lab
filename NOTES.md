@@ -28,6 +28,10 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.10 — Centered battery, 2-dot terminal, 2-tall low blink (Peter t396u)
+- Battery full and Battery low stay on the 9×9 grid with the near-white outline and contained energy. The 6×4 body is centered horizontally, counting the terminal. A 4-tall body can't sit on the exact middle of 9 rows, so the leftover row goes below (body rows 2–5, two rows of air above and three below).
+- The terminal nub is now 2 dots tall, vertically centered on the body so it lines up with the 2-tall interior. Battery low's flashing red is 1×2, filling the left interior column.
+
 ## v3.0.9 — Battery energy stays inside the case (Peter t395u)
 - Battery full and Battery low keep the 9×9 horizontal 6×4 cell, the 1-dot nub on the right, and the near-white outline. Every particle and spark outside the case is gone; energy only moves in the interior cells.
 - Full still fills left to right, then a charge wave shimmers through the green cells, with brighter sparkle cells flickering inside the well. Low still blinks its single red cell, and the red glow pulse stays inside the case. Soft shader glow may bloom through the outline, but no extra lit dots sit outside it.
