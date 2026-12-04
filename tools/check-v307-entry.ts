@@ -120,6 +120,19 @@ if (lowOff.g[blink.y][blink.x] > 0.2) fail("low blink cell should be off at t=0.
 if (litInteriorOn !== 0 || litInteriorOff !== 0) fail("only one interior cell should ever light on low", { litInteriorOn, litInteriorOff });
 if (outlineOn < 0.9 || outlineOff < 0.9) fail("low outline should stay on while blinking", { outlineOn, outlineOff });
 
+// Energy must stay inside the case: no lit (including overlay) dots outside outline+interior.
+let leaks = 0;
+for (const id of ["more:battery-full", "more:battery-low"] as const) {
+    for (const ph of [0, 0.14, 0.28, 0.42, 0.55, 0.72, 0.9]) {
+        const all = gridOcc(id, ph, true);
+        for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+            if (isBatteryOutline(g, x, y) || isBatteryInterior(g, x, y)) continue;
+            if (all.g[y][x] > 0.08) leaks++;
+        }
+    }
+}
+if (leaks) fail("energy lit dots leaked outside the case", leaks);
+
 if (process.env.DUMP) {
     dump("full t=0", full0.g);
     dump("full t=0.28", mid.g);
