@@ -64,7 +64,7 @@ export const RHYTHMS: RhythmDef[] = [
     { id: "battery-full", label: "Battery full", defaultDirection: "up", defaultStagger: 0, defaultDuration: 3.6, pts: [[0, 0], [1, 0]] },
     { id: "battery-low", label: "Battery low", defaultDirection: "up", defaultStagger: 0, defaultDuration: 2.4, pts: [[0, 0], [1, 0]] },
     { id: "subway", label: "Subway", defaultDirection: "right", defaultStagger: 0, defaultDuration: 6, pts: [[0, 0], [1, 0]] },
-    { id: "orb", label: "Thinking orb", defaultDirection: "right", defaultStagger: 0, defaultDuration: 3.6, pts: [[0, 0], [1, 0]] },
+    { id: "orb", label: "Marble", defaultDirection: "right", defaultStagger: 0, defaultDuration: 3.6, pts: [[0, 0], [1, 0]] },
 ];
 
 /** Fly out loop: ease in, hold at rest, ease out. Sums to 1. */

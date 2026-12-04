@@ -177,7 +177,7 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("battery-full", "Battery full", "battery-full", "battery-full", { glow: 1, duration: 3.6, showOff: true, floor: 0, cols: 9, rows: 9, dotShape: "rounded", ...BATTERY_FULL_COLOR_STATE }),
     L("battery-low", "Battery low", "battery-low", "battery-low", { glow: 1, duration: 2.4, showOff: true, floor: 0, cols: 9, rows: 9, dotShape: "rounded", ...BATTERY_LOW_COLOR_STATE }),
     L("subway", "Subway", "subway", "subway", { glow: 0.6, duration: 6, easing: "linear", showOff: true, floor: 0, cols: 33, rows: 7, dotShape: "rounded", ...SUBWAY_COLOR_STATE }),
-    L("orb", "Thinking orb", "orb", "orb", { glow: 0.6, duration: 3.6, easing: "linear", showOff: false, floor: 0, cols: 17, rows: 17, dotShape: "round", ...ORB_COLOR_STATE }),
+    L("orb", "Marble", "orb", "orb", { glow: 0.6, duration: 3.6, easing: "linear", showOff: false, floor: 0, cols: 17, rows: 17, dotShape: "round", ...ORB_COLOR_STATE }),
 ];
 
 /** Character / novelty loaders shown on the More tab of the preset picker. */

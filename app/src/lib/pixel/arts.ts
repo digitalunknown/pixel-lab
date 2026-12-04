@@ -928,7 +928,7 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
         mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
     },
     orb: {
-        label: "Thinking orb",
+        label: "Marble",
         prim: () => ({}),
         params: [],
         mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),

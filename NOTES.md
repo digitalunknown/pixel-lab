@@ -28,6 +28,9 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.18 — Thinking orb renamed to Marble (Peter t408u)
+- Label only: gallery, builder and /classic now say "Marble". The id stays `more:orb` so links saved in the last hour keep working. Visuals unchanged.
+
 ## v3.0.17 — Thinking orb (Peter t407u)
 - New `more:orb` example after Subway: a 17×17 round orb, 3.6 s seamless loop. A two-armed violet → electric blue → cyan swirl turns once per loop (ping-pong blend, no hard seam), a near-white hot core drifts on a small circle, and the whole orb breathes in radius and brightness once per loop. Darker rim dots give an anti-aliased edge; empty background.
 - Colour-locked (Color hidden like Subway/batteries), round dots, glow 60% emissive everywhere, Speed applies. Also in /classic via the shared catalog (81 cards).

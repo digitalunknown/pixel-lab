@@ -5,7 +5,7 @@ const { spawnSync } = require("child_process");
 const launch = require("./next-launch.cjs");
 const base = process.argv[2] || "http://127.0.0.1:4300/";
 const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador", "more:pacman", "more:marquee", "more:subway", "more:orb", "more:ufo", "more:battery-full", "more:battery-low"];
-const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee", "Subway", "Thinking orb", "UFO", "Battery full", "Battery low"];
+const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee", "Subway", "Marble", "UFO", "Battery full", "Battery low"];
 let fails = 0;
 const ok = (c, name, extra = "") => { console.log(`${c ? "PASS" : "FAIL"} ${name}${extra ? "  " + extra : ""}`); if (!c) fails++; };
 
@@ -85,7 +85,7 @@ async function gallery(eng) {
     await p.waitForTimeout(2000);
     const tag = `[${eng} ${vp.n}]`;
     const cards = await p.$$eval("[data-testid=gallery-card]", (cs) => cs.map((c) => ({ id: c.dataset.example, name: c.querySelector("[data-testid=gallery-card-title]").textContent })));
-    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly the ported examples, in order (Peter's 14 plus Pac-Man, Marquee, Subway, Thinking orb, UFO, Battery full and Battery low)`, cards.map((c) => c.name).join(", "));
+    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly the ported examples, in order (Peter's 14 plus Pac-Man, Marquee, Subway, Marble, UFO, Battery full and Battery low)`, cards.map((c) => c.name).join(", "));
     ok(JSON.stringify(cards.map((c) => c.name)) === JSON.stringify(NAMES), `${tag} card names`);
     const typo = await p.$eval("[data-testid=gallery-card-title]", (e) => { const s = getComputedStyle(e); return { w: s.fontWeight, color: s.color }; });
     ok(typo.w === "400", `${tag} titles are regular weight`, typo.w);
@@ -280,8 +280,8 @@ async function builder(eng) {
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Battery low`);
   await pick("Subway");
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Subway`);
-  await pick("Thinking orb");
-  ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Thinking orb`);
+  await pick("Marble");
+  ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Marble`);
   await pick("UFO");
   const offSw = () => p.getByRole("switch", { name: "Off pixels" });
   ok(await offSw().isVisible(), `${tag} Off pixels is shown for UFO`);
