@@ -2,7 +2,7 @@
 //
 // The old Gallery ran the model per card per frame (canvas paths, a blur filter, a worker each).
 // Here the same model maths runs ONCE per example: for every frame of one loop we composite each
-// cell's colour (off colour, lit colour, overlay halos — the exact draw order of canvas-scene.ts)
+// cell's colour (lit colour and overlay halos; the dim off-grid is drawn at playback from offMask)
 // and its glow colour into two RGBA texels. Playback is then just "pick frame N" on the GPU; the
 // fragment shader draws the dot shape and the gaussian glow from these texels.
 //
@@ -45,7 +45,7 @@ export interface Baked {
     glowData: Uint8Array | null;
     glowW: number;
     glowH: number;
-    /** 1 = cell is a never-lit "off" dot (drawn under the glow, like canvas-scene) */
+    /** 1 = cell has a static off-grid dot; the shader / 2D path draws it only when showOff is on */
     offMask: Uint8Array;
     /** Clock: recompute data for wall time. */
     live?: (date: Date) => Uint8Array;
@@ -74,9 +74,11 @@ function loopMultiple(ms: number[]): number {
 }
 
 export function bakeConfig(cfg: Config): Baked {
-    const m = buildModel(cfg);
+    // Off-grid membership is always baked into the mask so the renderer can toggle it at draw
+    // time. Lit colours are baked with showOff off, so they do not already include the dim underlay.
+    const m = buildModel({ ...cfg, showOff: true });
     // pxW only scales Path2D work we don't use; any width gives the same per-cell values.
-    const s = buildScene(cfg, m.viewW, m);
+    const s = buildScene({ ...cfg, showOff: false }, m.viewW, m);
     const cx = Math.round(m.cellsX);
     const cy = Math.round(m.cellsY);
     const N = cx * cy;
@@ -86,9 +88,8 @@ export function bakeConfig(cfg: Config): Baked {
         return gx >= 0 && gy >= 0 && gx < cx && gy < cy ? gy * cx + gx : -1;
     };
     const offMask = new Uint8Array(N);
-    const off = s.offPath ? m.off.map((p) => cellOf(p.x, p.y)).filter((i) => i >= 0) : [];
-    off.forEach((i) => (offMask[i] = 1));
-    const offC = blend(s, s.offRgb, 0);
+    const off = m.off.map((p) => cellOf(p.x, p.y)).filter((i) => i >= 0);
+    off.forEach((i) => (offMask[i] = 255));
     const groups = s.groups.map((g) => ({
         g,
         cells: g.dots.map((d) => cellOf(d.cx - m.dotSize / 2, d.cy - m.dotSize / 2)).filter((i) => i >= 0),
@@ -113,7 +114,6 @@ export function bakeConfig(cfg: Config): Baked {
     const frameInto = (out: Uint8Array, base: number, T: number, date?: Date) => {
         col.fill(0);
         glo.fill(0);
-        for (const i of off) over(col, i, offC[0], offC[1], offC[2], offC[3]);
         for (const { g, cells } of groups) {
             const perCell = clock || marquee;
             const oGroup = perCell ? 0 : groupOpacity(s, g, T);
@@ -269,7 +269,7 @@ export function bakeConfig(cfg: Config): Baked {
 
 const CACHE = new Map<string, Baked>();
 export function bakeCached(cfg: Config): Baked {
-    const k = JSON.stringify({ ...cfg, size: 0 });
+    const k = JSON.stringify({ ...cfg, size: 0, showOff: true });
     let b = CACHE.get(k);
     if (!b) {
         b = bakeConfig(cfg);

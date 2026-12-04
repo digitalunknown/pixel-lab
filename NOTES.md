@@ -28,6 +28,11 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.5 — Off pixels toggle in the Builder (Peter t381u)
+- The Builder has an "Off pixels" switch that shows or hides the dim unlit background-grid dots. It defaults to each example's current look (on for Rocket, UFO, Flag, and the others that already showed a grid; off for Sparkle, Heartbeat, and the others that already hid it). Turning it off makes unlit cells fully transparent, so only lit dots and glow remain.
+- The control is hidden when an example has no off cells to show, even if the switch is forced on.
+- Hide/show happens at draw time in the WebGL shader (`uShowOff`) and in the Canvas2D fallback, without a rebake.
+
 ## v3.0.4 — UFO left-to-right rim sweep and cone beam (Peter t380u)
 - Rim lights sweep left to right across all seven hull-rim cells, with a short fading trail, then loop (three sweeps per cycle). Lime, cyan and magenta still cycle along the rim. The v3.0.3 ghostly teal hull and solid silhouette are unchanged.
 - The tractor beam keeps a bright center column, separated from the hull by an empty row, and now has dim halo dots on both sides that widen slightly and fade downward, so it reads as a cone of light. The flicker stays gentle.

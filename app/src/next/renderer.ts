@@ -45,6 +45,8 @@ uniform vec2 uGlowFrame;
 uniform vec2 uGlowSize;
 uniform vec2 uGlowTex;
 uniform float uGlowRes;
+uniform float uShowOff;
+uniform vec4 uOffColor;
 out vec4 outColor;
 
 float sdBox(vec2 q, vec2 b) { vec2 d = abs(q) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
@@ -76,21 +78,25 @@ void main() {
     ivec2 c = ivec2(floor(p / uCell));
     bool inside = c.x >= 0 && c.y >= 0 && c.x < uCells.x && c.y < uCells.y;
     vec2 ctr = vec2(c) * uCell + uInset + uDot * 0.5;
-    vec4 dotc = vec4(0.0);
+    vec4 lit = vec4(0.0);
+    vec4 offc = vec4(0.0);
     bool isOff = false;
     if (inside) {
         float sd = sdShape(p - ctr, uDot * 0.5);
         float cov = clamp(0.5 - sd * uScale, 0.0, 1.0);
-        dotc = cellTexel(c, 0) * cov;
-        isOff = texelFetch(uOff, c, 0).r > 0.5;
+        lit = cellTexel(c, 0) * cov;
+        isOff = texelFetch(uOff, c, 0).r > 0.0;
+        if (isOff && uShowOff > 0.5) offc = uOffColor * cov;
     }
+    vec4 body = lit + offc * (1.0 - lit.a);
     vec4 g = vec4(0.0);
     if (uSigma > 0.0 && p.x >= 0.0 && p.y >= 0.0 && p.x <= uGlowSize.x / uGlowRes * uCell && p.y <= uGlowSize.y / uGlowRes * uCell) {
         // glow was blurred once at bake time; one bilinear fetch inside this frame's tile of the glow atlas
         vec2 gp = clamp(p / uCell * uGlowRes, vec2(0.5), uGlowSize - 0.5);
         g = texture(uGlow, (uGlowFrame + gp) / uGlowTex);
     }
-    outColor = isOff ? g + dotc * (1.0 - g.a) : dotc + g * (1.0 - dotc.a);
+    // Off-grid cells: glow over (lit over off). Lit-only cells: lit over glow. Matches canvas-scene.
+    outColor = isOff ? g + body * (1.0 - g.a) : body + g * (1.0 - body.a);
 }`;
 
 
@@ -222,7 +228,7 @@ class Renderer {
             if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "link");
             gl.useProgram(p);
             gl.bindVertexArray(gl.createVertexArray());
-            for (const n of ["uData", "uOff", "uOrigin", "uSize", "uScale", "uCell", "uInset", "uDot", "uCorner", "uShape", "uCells", "uFrame", "uSigma", "uGlow", "uGlowFrame", "uGlowSize", "uGlowTex", "uGlowRes"]) this.uni[n] = gl.getUniformLocation(p, n);
+            for (const n of ["uData", "uOff", "uOrigin", "uSize", "uScale", "uCell", "uInset", "uDot", "uCorner", "uShape", "uCells", "uFrame", "uSigma", "uGlow", "uGlowFrame", "uGlowSize", "uGlowTex", "uGlowRes", "uShowOff", "uOffColor"]) this.uni[n] = gl.getUniformLocation(p, n);
             gl.uniform1i(this.uni.uData, 0);
             gl.uniform1i(this.uni.uOff, 1);
             gl.uniform1i(this.uni.uGlow, 2);
@@ -253,11 +259,17 @@ class Renderer {
     }
 
     update(card: Card, cfg: Config | null, opts?: CardOpts) {
-        if (cfg && JSON.stringify({ ...cfg, size: 0 }) !== JSON.stringify({ ...card.cfg, size: 0 })) {
+        if (cfg) {
+            const rebake = cfgKey(cfg) !== cfgKey(card.cfg);
+            const showOffChanged = cfg.showOff !== card.cfg.showOff;
             card.cfg = cfg;
-            card.baked = null;
-            this.pending.unshift(card);
-        } else if (cfg) card.cfg = cfg;
+            if (rebake) {
+                card.baked = null;
+                this.pending.unshift(card);
+            } else if (showOffChanged) {
+                card.frame = -1;
+            }
+        }
         if (opts) {
             const now = performance.now() / 1000;
             const speedChange = (opts.speed ?? card.opts.speed ?? 1) !== (card.opts.speed ?? 1);
@@ -625,6 +637,9 @@ class Renderer {
                 gl.uniform2f(u.uGlowTex, t.gw, t.gh);
                 gl.uniform1f(u.uGlowRes, GLOW_RES);
             }
+            gl.uniform1f(u.uShowOff, c.cfg.showOff ? 1 : 0);
+            const oc = offPremul(c.cfg);
+            gl.uniform4f(u.uOffColor, oc[0], oc[1], oc[2], oc[3]);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
     }
@@ -700,6 +715,15 @@ class Renderer {
                 ctx.drawImage(sp.img, c.ax + cxp * scale - sp.r, c.ay + cyp * scale - sp.r);
                 ctx.globalAlpha = 1;
             };
+            const showOff = c.cfg.showOff;
+            const [offR, offG, offB] = parseHex(c.cfg.colorOff);
+            const offA = Math.max(0, Math.min(1, c.cfg.offOpacity));
+            const drawOffDot = (cxp: number, cyp: number) => {
+                if (offA <= 0.004) return;
+                ctx.setTransform(scale, 0, 0, scale, c.ax + cxp * scale, c.ay + cyp * scale);
+                ctx.fillStyle = `rgba(${offR},${offG},${offB},${offA.toFixed(3)})`;
+                ctx.fill(dot);
+            };
             const drawDot = (i: number, cxp: number, cyp: number) => {
                 const a = data[base + i * 8 + 3] / 255;
                 if (a <= 0.004) return;
@@ -713,10 +737,12 @@ class Renderer {
                         const i = gy * b.cellsX + gx;
                         const cxp = gx * b.cell + b.inset + h;
                         const cyp = gy * b.cell + b.inset + h;
-                        const off = b.offMask[i] === 1;
-                        // off dots first (under the glow); lit dots after it
-                        if (pass === 0) { if (off) drawDot(i, cxp, cyp); }
-                        else if (!off) drawDot(i, cxp, cyp);
+                        const off = b.offMask[i] !== 0;
+                        // Off underlay, then lit (for off cells) or later (for lit-only), glow in between.
+                        if (pass === 0) {
+                            if (off && showOff) drawOffDot(cxp, cyp);
+                            if (off) drawDot(i, cxp, cyp);
+                        } else if (!off) drawDot(i, cxp, cyp);
                         if (pass === 0) drawGlow(i, cxp, cyp);
                     }
                 }
@@ -734,7 +760,20 @@ export function canvasBox(cssW: number, cssH: number, dpr: number) {
     return { W, H, cssW: W / dpr, cssH: H / dpr };
 }
 
-const cfgKey = (c: Config) => JSON.stringify({ ...c, size: 0 });
+
+function parseHex(hex: string): [number, number, number] {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    const v = m ? parseInt(m[1], 16) : 0x4a4a4a;
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+function offPremul(cfg: Config): [number, number, number, number] {
+    const a = Math.max(0, Math.min(1, cfg.offOpacity));
+    const [r, g, b] = parseHex(cfg.colorOff);
+    return [(r / 255) * a, (g / 255) * a, (b / 255) * a, a];
+}
+
+const cfgKey = (c: Config) => JSON.stringify({ ...c, size: 0, showOff: true });
 
 let R: Renderer | null = null;
 export function renderer(): Renderer {

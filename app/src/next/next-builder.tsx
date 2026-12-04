@@ -7,6 +7,7 @@ import { Select } from "@/components/base/select/select";
 import { FieldGroup, SliderField, SwitchField } from "@/components/pixel/fields";
 import { BAKE_COLORS, withPaletteColor } from "@/lib/pixel/catalog";
 import { DEFAULT_MARQUEE_TEXT } from "@/lib/pixel/pixel-font";
+import { buildModel } from "@/lib/pixel/model";
 import { clampConfig, viewCells } from "@/lib/pixel/presets";
 import { isColorLocked } from "@/lib/pixel/special";
 import { isClock, isMarquee } from "@/lib/pixel/text-arts";
@@ -152,6 +153,7 @@ export function NextBuilder() {
     const [shape, setShape] = useState<DotShape>(base.config.dotShape);
     const [glowOn, setGlowOn] = useState(base.config.glowOn);
     const [glow, setGlow] = useState(base.config.glow);
+    const [showOff, setShowOff] = useState(base.config.showOff);
     const [speed, setSpeed] = useState(1);
     const [size, setSize] = useState(5);
     const [text, setText] = useState(base.config.text ?? DEFAULT_MARQUEE_TEXT);
@@ -165,6 +167,7 @@ export function NextBuilder() {
         setShape(base.config.dotShape);
         setGlowOn(base.config.glowOn);
         setGlow(base.config.glow);
+        setShowOff(base.config.showOff);
         setSpeed(1);
         setSize(5);
         const t = base.config.text ?? DEFAULT_MARQUEE_TEXT;
@@ -184,11 +187,12 @@ export function NextBuilder() {
     const locked = isColorLocked(base.config);
     const liveClock = isClock(base.config);
     const config = useMemo(() => {
-        let c = clampConfig({ ...base.config, dotShape: shape, glowOn, glow });
+        let c = clampConfig({ ...base.config, dotShape: shape, glowOn, glow, showOff });
         if (color && !locked) c = withPaletteColor(c, color);
         if (isMarquee(base.config)) c = { ...c, text: appliedText };
         return c;
-    }, [base, shape, glowOn, glow, color, locked, appliedText]);
+    }, [base, shape, glowOn, glow, showOff, color, locked, appliedText]);
+    const canToggleOff = useMemo(() => buildModel({ ...base.config, showOff: true }).off.length > 0, [base]);
     const period = Math.max(0.001, config.duration);
 
     const stage = useRef<HTMLDivElement>(null);
@@ -303,6 +307,7 @@ export function NextBuilder() {
                     <SliderField label="Size" value={size} min={2} max={24} step={1} onChange={setSize} format={(v) => `${Math.round(v)}px`} />
                     <SwitchField label="Glow" value={glowOn} onChange={setGlowOn} />
                     {glowOn && <SliderField label="Glow intensity" value={glow} min={0.05} max={1.5} step={0.05} onChange={setGlow} format={(v) => `${Math.round(v * 100)}%`} />}
+                    {canToggleOff && <SwitchField label="Off pixels" value={showOff} onChange={setShowOff} />}
                     {!liveClock && <SliderField label="Speed" value={speed} min={0.25} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />}
                 </FieldGroup>
             </aside>

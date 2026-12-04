@@ -190,6 +190,56 @@ async function builder(eng) {
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Pac-Man`);
   await pick("UFO");
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for UFO`);
+  const offSw = () => p.getByRole("switch", { name: "Off pixels" });
+  ok(await offSw().isVisible(), `${tag} Off pixels is shown for UFO`);
+  ok(await offSw().isChecked(), `${tag} Off pixels defaults on for UFO`);
+  const sampleOffGrid = async () => p.evaluate(() => {
+    const canvas = document.querySelector("[data-testid=stage] canvas");
+    if (!canvas) return { n: 0, dim: 0 };
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const w = canvas.width, h = canvas.height;
+    const d = ctx.getImageData(0, 0, w, h).data;
+    let n = 0, dim = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a <= 10) continue;
+      n++;
+      const lum = d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722;
+      if (lum < 50 && a < 120) dim++;
+    }
+    return { n, dim, w, h };
+  });
+  if (await p.getByRole("button", { name: "Pause" }).count()) await p.getByRole("button", { name: "Pause" }).click();
+  await p.waitForTimeout(400);
+  const onGrid = await sampleOffGrid();
+  ok(onGrid.dim > 50, `${tag} UFO shows dim off pixels when Off pixels is on`, JSON.stringify(onGrid));
+  await offSw().click({ force: true });
+  await p.waitForTimeout(600);
+  ok(!(await offSw().isChecked()), `${tag} Off pixels toggles off`);
+  const offGrid = await sampleOffGrid();
+  ok(offGrid.dim < 15 && offGrid.n < onGrid.n * 0.9, `${tag} hiding Off pixels clears the dim grid`, JSON.stringify({ onGrid, offGrid }));
+  await offSw().click({ force: true });
+  await p.waitForTimeout(600);
+  const restored = await sampleOffGrid();
+  ok(await offSw().isChecked() && restored.dim > 50 && restored.n > offGrid.n, `${tag} turning Off pixels back on restores the dim grid`, JSON.stringify(restored));
+
+  // Canvas2D fallback (same hide/show path)
+  await p.goto(base + "builder?example=more:ufo&t=0.5&renderer=2d", { waitUntil: "networkidle" });
+  await p.waitForTimeout(1200);
+  ok(await offSw().isVisible() && await offSw().isChecked(), `${tag} Off pixels defaults on for UFO (Canvas2D)`);
+  if (await p.getByRole("button", { name: "Pause" }).count()) await p.getByRole("button", { name: "Pause" }).click();
+  await p.waitForTimeout(400);
+  const on2d = await sampleOffGrid();
+  ok(on2d.dim > 50, `${tag} UFO Canvas2D shows dim off pixels when On`, JSON.stringify(on2d));
+  await offSw().click({ force: true });
+  await p.waitForTimeout(600);
+  const off2d = await sampleOffGrid();
+  ok(off2d.dim < 15 && off2d.n < on2d.n * 0.9, `${tag} hiding Off pixels works in the Canvas2D fallback`, JSON.stringify({ on2d, off2d }));
+
+  await pick("Heartbeat");
+  ok(await offSw().isVisible(), `${tag} Off pixels is shown for Heartbeat`);
+  ok(!(await offSw().isChecked()), `${tag} Off pixels defaults off for Heartbeat`);
+
   await pick("Local time");
   ok((await p.getByTestId("playback").count()) === 0, `${tag} transport is hidden for the live clock`);
   ok((await p.getByRole("slider", { name: "Speed" }).count()) === 0, `${tag} Speed is hidden for the live clock`);
