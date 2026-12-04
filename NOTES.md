@@ -28,8 +28,10 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
-## v3.0.1 — Filled play/pause, no player divider (Peter t369u)
+## v3.0.1 — Filled play/pause, wider gallery, muted looping seeker (Peter t369u–t372u)
 - Play and pause glyphs are solid filled shapes (not stroke icons). The divider line above the Builder transport is removed.
+- Gallery max width is 1600px (was 72rem / 1152px) so the 3-column cards read larger on big screens. The Gallery/Builder toggle is centered in the header.
+- When loop is on, the seek fill and time readout wrap back to 0 at the end of each cycle (no reverse tween). The seek bar uses low-contrast grays: a 1px track, a muted fill, and a small thumb — no bright white or brand color.
 
 ## v3.0 — Pixel Lab Next becomes the live site (Peter t351u–t366u)
 - The shared WebGL2 rebuild (pre-baked frames, one rAF, per-card canvases) is now the production app at https://pixel-lab-taupe.vercel.app. Version jumps to 3.0 because this is a new engine, not another 2.x gallery fix.

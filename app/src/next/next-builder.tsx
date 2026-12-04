@@ -45,13 +45,18 @@ function formatSeekTime(s: number) {
     return `${m}:${sec.toFixed(1).padStart(4, "0")}`;
 }
 
-/** Video-style seek bar: a thin track, a filled played portion, a thumb that grows on hover/drag, and a time readout. */
-function SeekBar({ value, max, onChange }: { value: number; max: number; onChange: (t: number) => void }) {
+/** Video-style seek bar: a thin muted track, a filled played portion that wraps to 0 when looping (no reverse tween), a small thumb, and a time readout. */
+function SeekBar({ value, max, onChange, loop = false }: { value: number; max: number; onChange: (t: number) => void; loop?: boolean }) {
     const barRef = useRef<HTMLDivElement>(null);
     const dragging = useRef(false);
+    const prevShown = useRef(0);
     const [active, setActive] = useState(false);
     const period = Math.max(0.001, max);
-    const pct = Math.max(0, Math.min(100, (value / period) * 100));
+    const shown = loop ? ((value % period) + period) % period : Math.min(Math.max(0, value), period);
+    // skip width/left easing when the playhead wraps so it doesn't animate backwards
+    const wrapped = loop && prevShown.current - shown > period * 0.5;
+    prevShown.current = shown;
+    const pct = (shown / period) * 100;
     const at = (clientX: number) => {
         const r = barRef.current!.getBoundingClientRect();
         const u = r.width <= 0 ? 0 : (clientX - r.left) / r.width;
@@ -82,9 +87,10 @@ function SeekBar({ value, max, onChange }: { value: number; max: number; onChang
                 aria-label="Seek"
                 aria-valuemin={0}
                 aria-valuemax={period}
-                aria-valuenow={value}
-                aria-valuetext={`${formatSeekTime(value)} of ${formatSeekTime(period)}`}
+                aria-valuenow={shown}
+                aria-valuetext={`${formatSeekTime(shown)} of ${formatSeekTime(period)}${loop ? ", looping" : ""}`}
                 data-testid="seek"
+                data-looping={loop || undefined}
                 data-dragging={active || undefined}
                 className="group relative flex h-11 min-w-0 flex-1 cursor-pointer items-center outline-hidden focus-visible:ring-2 focus-visible:ring-brand sm:h-8"
                 onPointerDown={onPointerDown}
@@ -95,11 +101,11 @@ function SeekBar({ value, max, onChange }: { value: number; max: number; onChang
                     const step = period / 200;
                     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
                         e.preventDefault();
-                        onChange(Math.min(period, value + step));
+                        onChange(Math.min(period, shown + step));
                     }
                     if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
                         e.preventDefault();
-                        onChange(Math.max(0, value - step));
+                        onChange(Math.max(0, shown - step));
                     }
                     if (e.key === "Home") {
                         e.preventDefault();
@@ -111,20 +117,25 @@ function SeekBar({ value, max, onChange }: { value: number; max: number; onChang
                     }
                 }}
             >
-                <span aria-hidden className="pointer-events-none absolute inset-x-0 h-1 rounded-full bg-fg-quaternary/25" />
-                <span aria-hidden className="pointer-events-none absolute left-0 h-1 rounded-full bg-fg-primary" style={{ width: `${pct}%` }} />
+                <span aria-hidden className="pointer-events-none absolute inset-x-0 h-px rounded-full bg-fg-quaternary/20" />
+                <span
+                    aria-hidden
+                    data-seek-fill
+                    className="pointer-events-none absolute left-0 h-px rounded-full bg-fg-quaternary/55"
+                    style={{ width: `${pct}%`, transition: wrapped ? "none" : undefined }}
+                />
                 <span
                     aria-hidden
                     data-seek-thumb
                     className={cx(
-                        "pointer-events-none absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-primary shadow-sm transition-transform",
+                        "pointer-events-none absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-quaternary transition-transform",
                         active ? "scale-150" : "scale-0 group-hover:scale-125 group-focus-visible:scale-125",
                     )}
-                    style={{ left: `${pct}%` }}
+                    style={{ left: `${pct}%`, transition: wrapped ? "none" : undefined }}
                 />
             </div>
-            <span className="shrink-0 text-xs tabular-nums text-tertiary" data-testid="seek-time">
-                {formatSeekTime(value)} / {formatSeekTime(period)}
+            <span className="shrink-0 text-xs tabular-nums text-quaternary" data-testid="seek-time">
+                {formatSeekTime(shown)} / {formatSeekTime(period)}
             </span>
         </div>
     );
@@ -230,14 +241,24 @@ export function NextBuilder() {
                             onPress={() => setPlaying((p) => !p)}
                             className="min-h-11 min-w-11 shrink-0 bg-fg-primary shadow-none ring-0 before:hidden hover:bg-fg-primary *:data-icon:text-bg-primary sm:min-h-9 sm:min-w-9"
                         />
-                        <SeekBar value={Math.min(period, seek)} max={period} onChange={onSeek} />
+                        <SeekBar value={seek} max={period} loop={loop} onChange={onSeek} />
                         <Button
                             size="sm"
                             color="tertiary"
                             aria-label="Loop"
                             aria-pressed={loop}
                             iconLeading={Repeat01}
-                            onPress={() => setLoop((v) => !v)}
+                            onPress={() => {
+                                setLoop((v) => {
+                                    if (v) {
+                                        const t = artHandle.current?.time() ?? seek;
+                                        const w = ((t % period) + period) % period;
+                                        artHandle.current?.setTime(w);
+                                        setSeek(w);
+                                    }
+                                    return !v;
+                                });
+                            }}
                             className={cx(
                                 "min-h-11 min-w-11 shrink-0 shadow-none ring-0 before:hidden sm:min-h-9 sm:min-w-9",
                                 loop ? "bg-secondary text-primary *:data-icon:text-primary" : "text-fg-quaternary hover:text-fg-quaternary_hover *:data-icon:text-fg-quaternary",

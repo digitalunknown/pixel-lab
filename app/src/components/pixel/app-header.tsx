@@ -25,10 +25,10 @@ export function AppHeader() {
     }), []);
 
     return (
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-secondary bg-primary px-5">
+        <header className="sticky top-0 z-20 grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-secondary bg-primary px-5">
             <button
                 type="button"
-                className="flex min-w-0 items-center gap-3 rounded-lg text-left outline-focus-ring focus-visible:outline-2"
+                className="flex min-w-0 items-center gap-3 justify-self-start rounded-lg text-left outline-focus-ring focus-visible:outline-2"
                 onClick={() => navigate("/")}
                 aria-label="Pixel Lab gallery"
             >
@@ -40,7 +40,7 @@ export function AppHeader() {
                     <span className="hidden truncate text-sm text-tertiary sm:inline">Animated dot-matrix icons, loaders and patterns</span>
                 </div>
             </button>
-            <nav data-testid="view-nav" className="shrink-0">
+            <nav data-testid="view-nav" className="justify-self-center">
                 <Tabs
                     selectedKey={view}
                     onSelectionChange={(k) => navigate(k === "builder" ? "/builder" : "/")}
@@ -50,6 +50,7 @@ export function AppHeader() {
                     </Tabs.List>
                 </Tabs>
             </nav>
+            <div aria-hidden className="justify-self-end" />
         </header>
     );
 }

@@ -25,6 +25,17 @@ async function gallery(eng) {
     ok(JSON.stringify(cards.map((c) => c.name)) === JSON.stringify(NAMES), `${tag} card names`);
     const typo = await p.$eval("[data-testid=gallery-card-title]", (e) => { const s = getComputedStyle(e); return { w: s.fontWeight, color: s.color }; });
     ok(typo.w === "400", `${tag} titles are regular weight`, typo.w);
+    const layout = await p.evaluate(() => {
+      const feed = document.querySelector("[data-testid=gallery-feed]");
+      const nav = document.querySelector("[data-testid=view-nav]");
+      const nr = nav.getBoundingClientRect();
+      return {
+        maxW: getComputedStyle(feed).maxWidth,
+        navOff: Math.abs((nr.left + nr.right) / 2 - window.innerWidth / 2),
+      };
+    });
+    ok(layout.maxW === "1600px", `${tag} gallery max width is 1600px`, layout.maxW);
+    ok(layout.navOff < 8, `${tag} Gallery/Builder toggle is centered`, String(layout.navOff));
     const mode = await p.evaluate(() => window.__pixelNext.mode);
     ok(mode === "webgl2", `${tag} shared WebGL2 renderer`, mode);
     ok((await p.$$("[data-testid=gallery-card] canvas")).length === ORDER.length, `${tag} one plain 2D canvas per card (no per-card GL contexts/workers)`);
@@ -213,6 +224,26 @@ async function builder(eng) {
   });
   ok(/\d+:\d/.test(chrome.time) && chrome.time.includes("/"), `${tag} seek shows current / total time`, chrome.time);
   ok(chrome.loopPressed === "true", `${tag} loop is an aria-pressed icon toggle`, String(chrome.loopPressed));
+  const subtle = await p.evaluate(() => {
+    const fill = document.querySelector("[data-seek-fill]");
+    const track = fill && fill.previousElementSibling;
+    const lum = (el) => {
+      if (!el) return { lum: -1, a: 0, h: 0 };
+      const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+      if (!m) return { lum: -1, a: 0, h: el.getBoundingClientRect().height };
+      const r = +m[0], g = +m[1], b = +m[2], a = m[3] != null ? +m[3] : 1;
+      return { lum: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, a, h: el.getBoundingClientRect().height, css: getComputedStyle(el).backgroundColor };
+    };
+    return { fill: lum(fill), track: lum(track), looping: document.querySelector("[data-testid=seek]")?.hasAttribute("data-looping") };
+  });
+  ok(subtle.looping, `${tag} seek bar is marked looping when loop is on`);
+  ok(subtle.fill.lum * Math.max(subtle.fill.a, 0.01) < 0.45 && subtle.fill.lum < 0.7, `${tag} seek fill is a muted gray, not a strong white`, JSON.stringify(subtle.fill));
+  ok(subtle.track.h <= 2, `${tag} seek track is thin`, String(subtle.track.h));
+  await p.waitForTimeout(1800);
+  const cycle = await p.$eval("[data-testid=seek-time]", (e) => e.textContent || "");
+  const toSec = (s) => { const p = s.trim().split(":"); return Number(p[0]) * 60 + Number(p[1]); };
+  const parts = cycle.split("/");
+  ok(parts.length === 2 && toSec(parts[0]) <= toSec(parts[1]) + 0.05, `${tag} looping seek time wraps within one cycle`, cycle);
   ok(chrome.thumbR === "9999px" || chrome.thumbR === "50%" || parseFloat(chrome.thumbR) >= 4, `${tag} seek thumb is a round video-style handle`, chrome.thumbR);
   const icons = await p.evaluate(() => {
     const bar = document.querySelector("[data-testid=playback]");
