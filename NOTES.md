@@ -28,6 +28,12 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.7 — Battery full and Battery low (Peter t391u–t393u)
+- Two new gallery examples, appended after UFO: Battery full and Battery low. Both use the same 9×9 grid as Rocket, Breathe and Ripple. The motif is a vertical battery with a 3-dot terminal nub on top, a 7×7 outlined body, and a 5×5 interior.
+- Battery full fills green cells from the bottom up (left to right within each rising row), then holds full with a subtle upward charge shimmer, and loops. A bright green glow stays tight around the charge, and a few small energy particles drift up and out along the sides and above the nub, then fade.
+- Battery low keeps a dim empty interior and a single red cell at the bottom that blinks, with a red glow pulse and a few faint, sputtering particles. The case stays a readable gray so the signal colour is the fill, not a mush of glow.
+- Both palettes are locked (Color is hidden in the Builder). Off pixels stay on, so the empty interior reads as a dim grid.
+
 ## v3.0.6 — 9×9 Ripple, clock-style Marquee, smaller color swatches (Peter t382u–t384u)
 - Ripple (`loader:pond`) moves from 17×17 to the same 9×9 grid as Rocket and Breathe. Rings still expand from the centre as Euclidean circles, using the inscribed radius, and fade before the mid-sides so the motif does not read as a square. Colour (blue) and glow are unchanged.
 - Marquee uses the Local time 3×5 clock font: 3-dot-wide letters, 5-tall glyphs, and the same 7-row height as the clock (33 columns so the opening phrase fits). A matching 3-wide alphabet, digits and basic punctuation cover the Display text field. The right-to-left scroll is unchanged.

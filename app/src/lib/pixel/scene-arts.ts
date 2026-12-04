@@ -2,7 +2,7 @@ import type { Config, Easing } from "./types";
 import { hash } from "./rand";
 import { GRADIENT_PRESETS } from "./gradients";
 import { darkenHex, haloDots, mixHex, sampleCurve } from "./halo";
-import { UFO_BEAM, UFO_BLUE, UFO_DOME, UFO_HULL, UFO_LIME, UFO_MAGENTA, UFO_WINDOW, type SpecialDot } from "./special";
+import { BATTERY_CASE, BATTERY_GREEN, BATTERY_GREEN_HOT, BATTERY_RED, BATTERY_RED_HOT, UFO_BEAM, UFO_BLUE, UFO_DOME, UFO_HULL, UFO_LIME, UFO_MAGENTA, UFO_WINDOW, type SpecialDot } from "./special";
 
 export const isWeather = (c: Pick<Config, "art" | "rhythm">) => c.art === "weather" && c.rhythm === "weather";
 export const isPlasma = (c: Pick<Config, "art" | "rhythm">) => c.art === "plasma" && c.rhythm === "plasma";
@@ -603,3 +603,239 @@ export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
 
     return [...dots, ...halo];
 }
+
+// ---------- Batteries: 9×9 vertical cell with a top nub, glow, and energy particles (t391u–t393u) ----------
+
+export type BatteryGeom = {
+    cols: number;
+    rows: number;
+    bodyX0: number;
+    bodyX1: number;
+    bodyY0: number;
+    bodyY1: number;
+    nubY: number;
+    nubX0: number;
+    nubX1: number;
+    inX0: number;
+    inX1: number;
+    inY0: number;
+    inY1: number;
+    inCols: number;
+    inRows: number;
+};
+
+/** Vertical battery, nub on top, one row of air above the nub on a 9×9 (for rising particles). */
+export function batteryGeom(cols: number, rows: number): BatteryGeom {
+    const bodyW = Math.min(7, Math.max(5, cols - 2));
+    const topAir = rows >= 9 ? 1 : 0;
+    const bodyX0 = Math.floor((cols - bodyW) / 2);
+    const bodyX1 = bodyX0 + bodyW - 1;
+    const bodyY0 = topAir + 1;
+    const bodyY1 = rows - 1;
+    const nubY = Math.max(0, bodyY0 - 1);
+    const nubW = Math.min(3, Math.max(1, bodyW - 2));
+    const nubX0 = bodyX0 + Math.floor((bodyW - nubW) / 2);
+    const nubX1 = nubX0 + nubW - 1;
+    const inX0 = bodyX0 + 1;
+    const inX1 = bodyX1 - 1;
+    const inY0 = bodyY0 + 1;
+    const inY1 = bodyY1 - 1;
+    return {
+        cols, rows, bodyX0, bodyX1, bodyY0, bodyY1, nubY, nubX0, nubX1,
+        inX0, inX1, inY0, inY1, inCols: inX1 - inX0 + 1, inRows: inY1 - inY0 + 1,
+    };
+}
+
+export const isBatteryNub = (g: BatteryGeom, gx: number, gy: number) =>
+    gy === g.nubY && gx >= g.nubX0 && gx <= g.nubX1;
+
+export const isBatteryOutline = (g: BatteryGeom, gx: number, gy: number) => {
+    if (isBatteryNub(g, gx, gy)) return true;
+    if (gx < g.bodyX0 || gx > g.bodyX1 || gy < g.bodyY0 || gy > g.bodyY1) return false;
+    return gx === g.bodyX0 || gx === g.bodyX1 || gy === g.bodyY0 || gy === g.bodyY1;
+};
+
+export const isBatteryInterior = (g: BatteryGeom, gx: number, gy: number) =>
+    gx >= g.inX0 && gx <= g.inX1 && gy >= g.inY0 && gy <= g.inY1;
+
+const FILL_END = 0.52;
+
+/** Bottom-to-top fill, left-to-right within the rising row, then a held shimmer. */
+export function batteryFillOcc(g: BatteryGeom, gx: number, gy: number, t: number): number {
+    if (!isBatteryInterior(g, gx, gy)) return 0;
+    const rowFromBottom = g.inY1 - gy;
+    const colFromLeft = gx - g.inX0;
+    const idx = rowFromBottom * g.inCols + colFromLeft;
+    const total = g.inCols * g.inRows;
+    if (t >= FILL_END) {
+        const hold = (t - FILL_END) / Math.max(1e-6, 1 - FILL_END);
+        const wave = 0.5 + 0.5 * Math.sin(hold * Math.PI * 4 - rowFromBottom * 0.65);
+        return 0.8 + 0.2 * wave;
+    }
+    const level = (t / FILL_END) * total;
+    return idx < level - 0.02 ? 1 : 0;
+}
+
+const blinkCell = (g: BatteryGeom) => ({ gx: g.inX0 + Math.floor(g.inCols / 2), gy: g.inY1 });
+
+/** Two on/off blinks per loop, slightly longer on than off so the low cell reads. */
+export function batteryBlinkOcc(t: number): number {
+    const u = ((t * 2) % 1 + 1) % 1;
+    return u < 0.46 ? 1 : 0;
+}
+
+type ParticlePath = { cells: Array<[number, number]>; phase: number; cycles: number };
+
+function particleOcc(path: ParticlePath, gx: number, gy: number, t: number, len = 1.15): number {
+    const k = path.cells.findIndex(([x, y]) => x === gx && y === gy);
+    if (k < 0) return 0;
+    const u = (((t * path.cycles + path.phase) % 1) + 1) % 1;
+    const pos = u * (path.cells.length + len * 2) - len;
+    const d = Math.abs(pos - k);
+    if (d >= len) return 0;
+    return (1 - d / len) ** 1.5;
+}
+
+function sputterOcc(path: ParticlePath, gx: number, gy: number, t: number, seed: number, id: number): number {
+    const k = path.cells.findIndex(([x, y]) => x === gx && y === gy);
+    if (k < 0) return 0;
+    const windows = 3;
+    const u = (((t + path.phase) % 1) + 1) % 1;
+    const w = Math.floor(u * windows);
+    const local = (u * windows) % 1;
+    if (hash(seed, id, w) < 0.42) return 0;
+    if (local > 0.5) return 0;
+    const pos = (local / 0.5) * (path.cells.length + 0.7) - 0.15;
+    const d = Math.abs(pos - k);
+    if (d >= 0.95) return 0;
+    return (1 - d / 0.95) ** 1.6 * 0.72;
+}
+
+function isOpenCell(g: BatteryGeom, gx: number, gy: number) {
+    if (gx < 0 || gy < 0 || gx >= g.cols || gy >= g.rows) return false;
+    return !isBatteryOutline(g, gx, gy) && !isBatteryInterior(g, gx, gy);
+}
+
+function fullPaths(g: BatteryGeom): ParticlePath[] {
+    const L = g.bodyX0 - 1;
+    const R = g.bodyX1 + 1;
+    const mid = g.nubX0 + Math.floor((g.nubX1 - g.nubX0) / 2);
+    const rise = (x: number, y0: number, y1: number): Array<[number, number]> => {
+        const cells: Array<[number, number]> = [];
+        for (let y = y0; y >= y1; y--) if (isOpenCell(g, x, y)) cells.push([x, y]);
+        return cells;
+    };
+    const out: ParticlePath[] = [];
+    const add = (cells: Array<[number, number]>, phase: number, cycles: number) => {
+        const clean = cells.filter(([x, y]) => isOpenCell(g, x, y));
+        if (clean.length) out.push({ cells: clean, phase, cycles });
+    };
+    add(rise(L, g.inY1, 0), 0.00, 2);
+    add(rise(R, g.inY1, 0), 0.18, 2);
+    add([[g.nubX0 - 1, g.nubY], [g.nubX0 - 1, 0], [Math.max(0, g.nubX0 - 2), 0]], 0.07, 2.2);
+    add([[g.nubX1 + 1, g.nubY], [g.nubX1 + 1, 0], [Math.min(g.cols - 1, g.nubX1 + 2), 0]], 0.31, 2.2);
+    add([[mid, 0], [Math.max(0, mid - 1), 0]], 0.48, 1.6);
+    add([[mid, 0], [Math.min(g.cols - 1, mid + 1), 0]], 0.66, 1.6);
+    return out;
+}
+
+function lowPaths(g: BatteryGeom): ParticlePath[] {
+    const L = g.bodyX0 - 1;
+    const R = g.bodyX1 + 1;
+    const mid = g.nubX0 + Math.floor((g.nubX1 - g.nubX0) / 2);
+    const out: ParticlePath[] = [];
+    const add = (cells: Array<[number, number]>, phase: number) => {
+        const clean = cells.filter(([x, y]) => isOpenCell(g, x, y));
+        if (clean.length) out.push({ cells: clean, phase, cycles: 1 });
+    };
+    add([[L, g.inY1], [L, g.inY1 - 1], [L, g.inY1 - 2]], 0.04);
+    add([[R, g.inY1], [R, g.inY1 - 1], [R, g.inY1 - 2]], 0.38);
+    add([[mid, 0]], 0.7);
+    return out;
+}
+
+function pathField(paths: ParticlePath[], gx: number, gy: number, t: number, kind: "full" | "low", seed: number) {
+    let h = 0;
+    paths.forEach((p, i) => {
+        const o = kind === "full" ? particleOcc(p, gx, gy, t) : sputterOcc(p, gx, gy, t, seed, i);
+        h = Math.max(h, o);
+    });
+    return h;
+}
+
+function fillField(g: BatteryGeom, gx: number, gy: number, t: number) {
+    let h = 0;
+    for (let y = g.inY0; y <= g.inY1; y++) {
+        for (let x = g.inX0; x <= g.inX1; x++) {
+            const o = batteryFillOcc(g, x, y, t);
+            if (o <= 0) continue;
+            const d = Math.hypot(gx - x, gy - y);
+            h = Math.max(h, o * Math.max(0, 1 - d / 1.45) ** 2);
+        }
+    }
+    return h;
+}
+
+function blinkField(g: BatteryGeom, gx: number, gy: number, t: number) {
+    const c = blinkCell(g);
+    const o = batteryBlinkOcc(t);
+    const d = Math.hypot(gx - c.gx, gy - c.gy);
+    return o * Math.max(0, 1 - d / 1.65) ** 2;
+}
+
+function batteryDots(cfg: Config, easing: Easing, kind: "full" | "low"): SpecialDot[] {
+    const g = batteryGeom(cfg.cols, cfg.rows);
+    const solid = sampleCurve(() => 1, easing, 2);
+    const dots: SpecialDot[] = [];
+    const add = (gx: number, gy: number, fill: string, oAt: (t: number) => number, overlay = false) => {
+        const stops = sampleCurve(oAt, easing, 48);
+        if (!stops.some((st) => st.o > 0.05)) return;
+        dots.push({ gx, gy, fill, overlay, p: 0, stops });
+    };
+
+    const paths = kind === "full" ? fullPaths(g) : lowPaths(g);
+    const seed = cfg.seed;
+    const caseFill = BATTERY_CASE;
+    const energy = kind === "full" ? BATTERY_GREEN : BATTERY_RED;
+    const energyHot = kind === "full" ? BATTERY_GREEN_HOT : BATTERY_RED_HOT;
+    const blink = blinkCell(g);
+
+    for (let gy = 0; gy < g.rows; gy++) {
+        for (let gx = 0; gx < g.cols; gx++) {
+            if (isBatteryOutline(g, gx, gy)) dots.push({ gx, gy, fill: caseFill, overlay: false, p: 0, stops: solid });
+            if (kind === "full" && isBatteryInterior(g, gx, gy)) {
+                add(gx, gy, energy, (t) => batteryFillOcc(g, gx, gy, t));
+            }
+            if (kind === "low" && gx === blink.gx && gy === blink.gy) {
+                add(gx, gy, energy, (t) => batteryBlinkOcc(t));
+            }
+            for (let i = 0; i < paths.length; i++) {
+                const p = paths[i];
+                if (!p.cells.some(([x, y]) => x === gx && y === gy)) continue;
+                add(gx, gy, energyHot, (t) => (kind === "full" ? particleOcc(p, gx, gy, t) : sputterOcc(p, gx, gy, t, seed, i)), true);
+            }
+        }
+    }
+
+    const fieldAt = (gx: number, gy: number, t: number) => {
+        const body = kind === "full" ? fillField(g, gx, gy, t) : blinkField(g, gx, gy, t);
+        const parts = pathField(paths, gx, gy, t, kind, seed);
+        return Math.max(body, parts * (kind === "full" ? 0.7 : 0.55));
+    };
+
+    const halo = haloDots(g.cols, g.rows, easing, fieldAt, [
+        {
+            fill: darkenHex(energy, 0.22),
+            oAt: (f) => (f > 0.3 ? Math.min(0.32, ((f - 0.3) / 0.55) * 0.32) : 0),
+        },
+        {
+            fill: energyHot,
+            oAt: (f) => (f > 0.48 ? Math.min(0.4, ((f - 0.48) / 0.45) * 0.4) : 0),
+        },
+    ], { samples: 40, minOcc: 0.1 });
+
+    return [...dots, ...halo];
+}
+
+export const batteryFullDots = (cfg: Config, easing: Easing) => batteryDots(cfg, easing, "full");
+export const batteryLowDots = (cfg: Config, easing: Easing) => batteryDots(cfg, easing, "low");

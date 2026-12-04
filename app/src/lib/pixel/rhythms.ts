@@ -61,6 +61,8 @@ export const RHYTHMS: RhythmDef[] = [
     { id: "think", label: "Thinking", defaultDirection: "right", defaultStagger: 0, defaultDuration: 1.5, pts: [[0, 0], [1, 0]] },
     { id: "upload", label: "Upload", defaultDirection: "up", defaultStagger: 0, defaultDuration: 2.2, pts: [[0, 0], [1, 0]] },
     { id: "ufo", label: "UFO", defaultDirection: "up", defaultStagger: 0, defaultDuration: 3.2, pts: [[0, 0], [1, 0]] },
+    { id: "battery-full", label: "Battery full", defaultDirection: "up", defaultStagger: 0, defaultDuration: 3.6, pts: [[0, 0], [1, 0]] },
+    { id: "battery-low", label: "Battery low", defaultDirection: "up", defaultStagger: 0, defaultDuration: 2.4, pts: [[0, 0], [1, 0]] },
 ];
 
 /** Fly out loop: ease in, hold at rest, ease out. Sums to 1. */
@@ -79,7 +81,7 @@ export const isFlyoutDir = (d: string): d is Direction => FLYOUT_DIRECTIONS.some
 
 export const RHYTHM_BY_ID: Record<string, RhythmDef> = Object.fromEntries(RHYTHMS.map((r) => [r.id, r]));
 
-export const isChoreographedRhythm = (r: Rhythm) => r === "fireworks" || r === "pacman" || r === "pond" || r === "usflag" || r === "flame" || r === "rocket" || r === "marquee" || r === "clock" || r === "sonar" || r === "weather" || r === "plasma" || r === "lava" || r === "think" || r === "upload" || r === "globe" || r === "ufo";
+export const isChoreographedRhythm = (r: Rhythm) => r === "fireworks" || r === "pacman" || r === "pond" || r === "usflag" || r === "flame" || r === "rocket" || r === "marquee" || r === "clock" || r === "sonar" || r === "weather" || r === "plasma" || r === "lava" || r === "think" || r === "upload" || r === "globe" || r === "ufo" || r === "battery-full" || r === "battery-low";
 
 /** Rhythms the user can pick as visual motion tiles (choreographed presets are locked). */
 export function selectableRhythms(kind: Kind): { id: Rhythm; label: string }[] {

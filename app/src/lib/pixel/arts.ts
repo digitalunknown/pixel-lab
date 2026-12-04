@@ -909,6 +909,18 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
         params: [],
         mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
     },
+    "battery-full": {
+        label: "Battery full",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
+    "battery-low": {
+        label: "Battery low",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
 
 };
 

@@ -163,6 +163,8 @@ const BAKES: Record<string, Bake> = {
     "more:globe": { grid: 9, duration: 8, stillPhase: 0.2, showOff: false },
     "loader:think": { cols: 7, rows: 5, color: "#e8e8ee", duration: 1.5, showOff: false, glow: 0.4 },
     "loader:upload": { grid: 9, color: BAKE_COLORS.lime, duration: 2.2, showOff: false },
+    "more:battery-full": { grid: 9, duration: 3.6, stillPhase: 0.72, showOff: true, floor: 0 },
+    "more:battery-low": { grid: 9, duration: 2.4, stillPhase: 0.12, showOff: true, floor: 0 },
 };
 
 
