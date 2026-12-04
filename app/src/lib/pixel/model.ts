@@ -38,6 +38,8 @@ export function floorStops(stops: Stop[], floor: number): Stop[] {
 
 /** Effective glow intensity (0 when the toggle is off). */
 export const glowAmount = (cfg: Config) => (cfg.glowOn ? cfg.glow : 0);
+/** Omitted or true: the cell emits glow. false: the body can still be lit, but it does not feed the glow pass. */
+export const isEmissive = (d: { emissive?: boolean }) => d.emissive !== false;
 
 /** Dense rank of values, merging values closer than `tol`: 0,0,1,2,2,... */
 function denseRank(vals: number[], tol: number): { rank: number[]; levels: number } {
@@ -405,7 +407,7 @@ export function buildModel(cfg: Config): Model {
                 curves.push(d.stops);
             }
             const pos = cellAt(d.gx, d.gy);
-            next.push({ x: pos.x, y: pos.y, p: d.p ?? 0, m: 1, fill: d.fill, ci, overlay: d.overlay || undefined });
+            next.push({ x: pos.x, y: pos.y, p: d.p ?? 0, m: 1, fill: d.fill, ci, overlay: d.overlay || undefined, emissive: d.emissive === false ? false : undefined });
         }
         lit.length = 0;
         lit.push(...next);

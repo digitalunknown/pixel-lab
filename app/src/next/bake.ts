@@ -128,7 +128,7 @@ export function bakeConfig(cfg: Config): Baked {
                 }
                 const c = blend(s, g.on, o, g.overlay);
                 over(col, i, c[0], c[1], c[2], c[3]);
-                if (glowOn) {
+                if (glowOn && g.emissive) {
                     const lift = Math.max(0, Math.min(1, (o - floor) / Math.max(0.001, 1 - floor)));
                     if (lift > 0.01) over(glo, i, g.on[0], g.on[1], g.on[2], lift * peak);
                 }

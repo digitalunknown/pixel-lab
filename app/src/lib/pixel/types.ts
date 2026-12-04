@@ -78,6 +78,8 @@ export interface Dot {
     ci?: number;
     /** When set, brightness is alpha on the on-colour (transparent when off) so sprites can overlap a cell. */
     overlay?: boolean;
+    /** When false, this cell stays lit but does not emit glow. Omitted or true = emits glow whenever the example's glow is on. */
+    emissive?: boolean;
 }
 
 export interface Model {

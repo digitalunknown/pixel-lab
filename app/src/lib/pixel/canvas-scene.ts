@@ -3,7 +3,7 @@
 // animation (`animation-delay: (p-1)*dur*m`). ONE layer of cells: every cell is filled exactly once per frame with a colour
 // blended between the off colour and its on colour; nothing is drawn under or over it (optional glow = a shadow of the cell itself).
 // It has no DOM dependencies, so it runs both on the main thread and inside a worker on an OffscreenCanvas.
-import { buildModel, glowAmount, patternTilePhase, tileGridMetrics } from "./model";
+import { buildModel, glowAmount, isEmissive, patternTilePhase, tileGridMetrics } from "./model";
 import { dotPathD, glowPeak, glowRadius } from "./svg";
 import type { Config, Model, Stop } from "./types";
 import { clockGroupOn, isClock, isMarquee, marqueeCellOn } from "./text-arts";
@@ -28,6 +28,7 @@ interface DotGroupDraw {
     dots: { cx: number; cy: number }[];
     stops: Stop[];
     overlay?: boolean;
+    emissive: boolean;
 }
 
 export interface Scene {
@@ -57,11 +58,11 @@ function sceneFromModel(cfg: Config, m: Model, w: number, h: number, scale: numb
     for (const d of m.lit) {
         const fill = d.fill ?? primary;
         const ci = d.ci ?? -1;
-        const key = `${animated ? d.p : 0}|${animated ? d.m : 1}|${fill}|${ci}|${d.overlay ? 1 : 0}`;
+        const key = `${animated ? d.p : 0}|${animated ? d.m : 1}|${fill}|${ci}|${d.overlay ? 1 : 0}|${isEmissive(d) ? 1 : 0}`;
         let g = by.get(key);
         if (!g) {
             const stops = ci >= 0 && m.curves[ci] ? m.curves[ci] : m.stops;
-            by.set(key, (g = { p: animated ? d.p : 0, m: animated ? d.m : 1, fill, on: rgb(fill), path: null as unknown as Path2D, dots: [], stops, overlay: d.overlay }));
+            by.set(key, (g = { p: animated ? d.p : 0, m: animated ? d.m : 1, fill, on: rgb(fill), path: null as unknown as Path2D, dots: [], stops, overlay: d.overlay, emissive: isEmissive(d) }));
         }
         g.dots.push({ cx: d.x + m.dotSize / 2, cy: d.y + m.dotSize / 2 });
     }
@@ -127,7 +128,7 @@ export function buildTiledScene(cfg: Config, tilePxW: number, destW: number, des
             const src = srcLit.get(`${wrap(gx, cfg.cols)},${wrap(gy, cfg.rows)}`);
             if (src) {
                 const wrapMotion = cfg.kind === "pattern" && !["none", "sparkle", "meter", "barwave", "taillight"].includes(cfg.rhythm);
-                lit.push({ x, y, p: wrapMotion ? patternTilePhase(cfg, gx, gy) : src.p, m: src.m, fill: src.fill, ci: src.ci, overlay: src.overlay });
+                lit.push({ x, y, p: wrapMotion ? patternTilePhase(cfg, gx, gy) : src.p, m: src.m, fill: src.fill, ci: src.ci, overlay: src.overlay, emissive: src.emissive });
             }
             else if (cfg.showOff) off.push({ x, y });
         }
@@ -246,6 +247,7 @@ export function drawScene(ctx: Ctx, s: Scene, T: number) {
         lctx.clearRect(0, 0, gw, gh);
         lctx.setTransform(layerScale, 0, 0, layerScale, 0, 0);
         for (const g of s.groups) {
+            if (!g.emissive) continue;
             const o = groupOpacity(s, g, T);
             const lift = Math.max(0, Math.min(1, (o - cfg.floor) / Math.max(0.001, 1 - cfg.floor)));
             if (lift > 0.01) {
@@ -272,11 +274,14 @@ export function drawScene(ctx: Ctx, s: Scene, T: number) {
     for (const g of s.groups) {
         const o = groupOpacity(s, g, T);
         const c = blend(s, g.on, o, g.overlay);
-        if (s.glow) {
+        if (s.glow && g.emissive) {
             const lift = Math.max(0, Math.min(1, (o - cfg.floor) / Math.max(0.001, 1 - cfg.floor)));
             // device-space shadow of THIS cell (same element, no separate layer); it never changes the cell's own pixels
             ctx.shadowBlur = s.glowBlur;
             ctx.shadowColor = `rgba(${g.on[0]},${g.on[1]},${g.on[2]},${(lift * s.glowPeak).toFixed(3)})`;
+        } else {
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = "transparent";
         }
         ctx.fillStyle = css(c);
         ctx.fill(g.path);

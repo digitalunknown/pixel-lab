@@ -1,5 +1,5 @@
 import { dotElement } from "./dot-shape";
-import { buildModel, glowAmount, round } from "./model";
+import { buildModel, glowAmount, isEmissive, round } from "./model";
 import { EASING_CSS } from "./rhythms";
 import type { Config, Model } from "./types";
 import { isMarquee } from "./text-arts";
@@ -46,8 +46,8 @@ export const glowPeak = (cfg: Config) => Math.min(1, 0.45 + glowAmount(cfg) * 0.
  * The colour is `color-mix(in srgb, var(--on) B%, var(--off))`, so every cell can have its own --on (palettes) while all
  * cells share one set of keyframes.
  */
-export function keyframesCssFromStops(m: Model, stops: Model["stops"], name: string): string {
-    const glow = glowAmount(m.cfg) > 0;
+export function keyframesCssFromStops(m: Model, stops: Model["stops"], name: string, emitGlow = true): string {
+    const glow = emitGlow && glowAmount(m.cfg) > 0;
     const R = n(glowRadius(m.cfg));
     const frames = stops
         .map((s) => {
@@ -71,6 +71,7 @@ export interface DotGroup {
     ci?: number;
     /** Brightness is alpha on the on-colour (transparent when off). */
     overlay?: boolean;
+    emissive?: boolean;
     dots: Model["lit"];
 }
 
@@ -78,20 +79,24 @@ export interface DotGroup {
 export function litGroups(m: Model): DotGroup[] {
     const by = new Map<string, DotGroup>();
     for (const d of m.lit) {
-        const k = `${d.p}|${d.m}|${d.fill ?? ""}|${d.ci ?? ""}|${d.overlay ? 1 : 0}`;
+        const k = `${d.p}|${d.m}|${d.fill ?? ""}|${d.ci ?? ""}|${d.overlay ? 1 : 0}|${isEmissive(d) ? 1 : 0}`;
         let g = by.get(k);
-        if (!g) by.set(k, (g = { p: d.p, m: d.m, fill: d.fill, ci: d.ci, overlay: d.overlay, dots: [] }));
+        if (!g) by.set(k, (g = { p: d.p, m: d.m, fill: d.fill, ci: d.ci, overlay: d.overlay, emissive: isEmissive(d), dots: [] }));
         g.dots.push(d);
     }
     return [...by.values()];
 }
 
-export const groupStyle = (g: { p: number; m: number; fill?: string; ci?: number; overlay?: boolean }, id?: string) => {
+export const groupStyle = (g: { p: number; m: number; fill?: string; ci?: number; overlay?: boolean; emissive?: boolean }, id?: string) => {
     let s = `--p:${g.p}`;
     if (g.m !== 1) s += `;--m:${g.m}`;
     if (g.fill) s += `;--on:${g.fill}`;
     if (g.overlay) s += `;--off:transparent`;
-    if (id && g.ci != null) s += `;--k:${id}-k${g.ci}`;
+    if (id) {
+        const flat = g.emissive === false ? "-flat" : "";
+        const ki = g.ci != null ? g.ci : 0;
+        if (g.ci != null || flat) s += `;--k:${id}-k${ki}${flat}`;
+    }
     return s;
 };
 
@@ -140,7 +145,7 @@ function frozenLit(m: Model, freeze: number): string[] {
         const offMix = d.overlay || !m.cfg.showOff ? "transparent" : m.cfg.offOpacity < 1 ? `color-mix(in srgb,${m.cfg.colorOff} ${pct(m.cfg.offOpacity)},transparent)` : m.cfg.colorOff;
         const fill = `color-mix(in srgb,${on} ${pct(o)},${offMix})`;
         let el = dotElement(m, { x: d.x, y: d.y, fill }, false);
-        if (glow && lift(o, m.cfg.floor) > 0.01) {
+        if (glow && isEmissive(d) && lift(o, m.cfg.floor) > 0.01) {
             const filter = `filter:drop-shadow(0 0 ${R}px color-mix(in srgb,${on} ${pct(lift(o, m.cfg.floor) * peak)},transparent))`;
             el = el.replace(/\/>$/, ` style="${filter}"/>`);
         }
@@ -165,11 +170,20 @@ export function svgParts(cfg: Config, opts: SvgOptions = {}, model?: Model): Svg
     if (animated && !frozen) {
         const ease = cfg.rhythm === "flyout" || isMarquee(cfg) || cfg.easing === "steps" ? "step-end" : EASING_CSS[cfg.easing];
         css.push(`.${id} .d{fill:var(--on);animation:var(--k,${id}-k0) var(--dur) ${ease} infinite;animation-duration:calc(var(--dur)*var(--m,1));animation-delay:calc((var(--p) - 1)*var(--dur)*var(--m,1))}`);
-        if (m.curves.length) m.curves.forEach((stops, i) => css.push(keyframesCssFromStops(m, stops, `${id}-k${i}`)));
-        else css.push(keyframesCssFromStops(m, m.stops, `${id}-k0`));
+        const needsFlat = m.lit.some((d) => !isEmissive(d));
+        if (m.curves.length) m.curves.forEach((stops, i) => {
+            css.push(keyframesCssFromStops(m, stops, `${id}-k${i}`));
+            if (needsFlat) css.push(keyframesCssFromStops(m, stops, `${id}-k${i}-flat`, false));
+        });
+        else {
+            css.push(keyframesCssFromStops(m, m.stops, `${id}-k0`));
+            if (needsFlat) css.push(keyframesCssFromStops(m, m.stops, `${id}-k0-flat`, false));
+        }
         if (opts.reducedMotion) css.push(`@media (prefers-reduced-motion:reduce){.${id} .d{animation:none}}`);
     } else if (!frozen) {
-        css.push(`.${id} .on{fill:var(--on)${glowAmount(cfg) > 0 ? `;filter:drop-shadow(0 0 ${n(glowRadius(cfg))}px color-mix(in srgb,var(--on) ${pct(glowPeak(cfg))},transparent))` : ""}}`);
+        const allEmissive = m.lit.every((d) => isEmissive(d));
+        const glowCss = glowAmount(cfg) > 0 && allEmissive ? `;filter:drop-shadow(0 0 ${n(glowRadius(cfg))}px color-mix(in srgb,var(--on) ${pct(glowPeak(cfg))},transparent))` : "";
+        css.push(`.${id} .on{fill:var(--on)${glowCss}}`);
     } else {
         css.push(`.${id} .on{fill:var(--on)}`);
     }

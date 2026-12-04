@@ -886,7 +886,7 @@ export function subwayDots(cfg: Config, easing: Easing): SpecialDot[] {
             for (const fill of SUBWAY_FILLS) {
                 const stops = sampleCurve((t) => subwayCoverage(gx, gy, t, cols, fill), easing, 144);
                 if (!stops.some((st) => st.o > 0.04)) continue;
-                dots.push({ gx, gy, fill, overlay: false, p: 0, stops });
+                dots.push({ gx, gy, fill, overlay: false, p: 0, stops, emissive: fill === SUBWAY_WINDOW });
             }
         }
     }

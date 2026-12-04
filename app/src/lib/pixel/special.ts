@@ -186,7 +186,7 @@ export const inGhost = (gx: number, gy: number, px: number, py: number, r: numbe
     return true;
 };
 
-export type SpecialDot = Pick<Dot, "fill" | "overlay"> & { gx: number; gy: number; stops: Stop[]; p?: number };
+export type SpecialDot = Pick<Dot, "fill" | "overlay" | "emissive"> & { gx: number; gy: number; stops: Stop[]; p?: number };
 
 export function pacmanDots(cfg: Config, easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;

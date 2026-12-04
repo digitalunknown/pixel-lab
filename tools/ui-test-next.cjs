@@ -49,6 +49,17 @@ function checkV315() {
   }
 }
 
+function checkV316() {
+  const { execSync } = require("child_process");
+  try {
+    const out = execSync("npx esbuild tools/check-v316-entry.ts --bundle --platform=node --format=cjs --outfile=/tmp/check-v316.cjs && node /tmp/check-v316.cjs", { cwd: __dirname + "/..", encoding: "utf8" });
+    ok(true, "v3.0.16 Subway: only window light emits glow", (out || "").trim().split("\n").pop());
+  } catch (e) {
+    ok(false, "v3.0.16 subway window-glow checks", String((e && e.stdout) || (e && e.stderr) || e));
+  }
+}
+
+
 
 
 function checkV306() {
@@ -525,7 +536,7 @@ const play = (url, env, label) => {
 (async () => {
   if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) { await builder(eng); await builderPhone(eng); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "gallery") { for (const eng of ["chromium", "webkit"]) await gallery(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
-  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); checkV306(); checkV307(); checkV313(); checkV314(); checkV315(); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); checkV306(); checkV307(); checkV313(); checkV314(); checkV315(); checkV316(); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "play") {
     play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
     play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");
@@ -548,6 +559,7 @@ const play = (url, env, label) => {
     checkV313();
     checkV314();
     checkV315();
+    checkV316();
   }
   play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
   play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");

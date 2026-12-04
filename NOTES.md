@@ -28,6 +28,10 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.16 — Subway glow only on the window light (Peter t404u)
+- A reusable per-cell `emissive` flag on the shared model (`undefined`/`true` emits glow, `false` does not). The WebGL bake, Canvas2D fallback, classic canvas renderer and SVG export all honour it, so other examples can mask glow the same way later. Existing examples omit the flag and are visually unchanged.
+- On Subway, only the gold window cells emit glow. The silver highlight, mid steel, belly, doors, slits, trucks, coupler, red stripe/bullet/marker and the headlight stay crisp. The Glow slider still defaults to 60% and scales the window glow; 0 (or Glow off) turns it off.
+
 ## v3.0.15 — Subway contrast (Peter t403u)
 - Keep the two-car 33×7 subway and the empty-to-empty 6s loop. The greys were muddy: roof (`#5a5f66`) and belly (`#5c626a`) were almost the same value, the highlight (`#c8ccd4`) was only mid-light, and the trucks (`#1a1a1c`) sat on top of the off pixels (`#16161a`).
 - New steel spread, slightly cool: near-white highlight `#f4f7fb`, mid body/roof `#97a2b0`, dark belly and nose `#4a5462`, doors and coupler `#6a7380`, door slits `#262a32`, trucks `#3a404c`. Windows are a saturated warm `#ffd45c` (was cream-gray `#f0e2b8`). The route stripe, nose bullet and rear marker share a clean red `#ff3a32` (the marker had been a darker muddy `#a01c28`). Headlight `#fff8d6`.
