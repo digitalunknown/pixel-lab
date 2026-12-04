@@ -65,11 +65,11 @@ export const UFO_COLOR_STATE = {
 };
 export const isUfo = (c: Pick<Config, "art" | "rhythm">) => c.art === "ufo" && c.rhythm === "ufo";
 
-export const BATTERY_CASE = "#9aa0a8";
+export const BATTERY_CASE = "#f0f1f5";
 export const BATTERY_GREEN = "#14e85a";
 export const BATTERY_GREEN_HOT = "#c8ffd4";
-export const BATTERY_RED = "#ff2d2d";
-export const BATTERY_RED_HOT = "#ff9a9a";
+export const BATTERY_RED = "#ff2a2a";
+export const BATTERY_RED_HOT = "#ffb4b4";
 export const BATTERY_OFF = "#16161a";
 export const BATTERY_FULL_COLOR_STATE = {
     colors: [BATTERY_GREEN, BATTERY_GREEN_HOT, BATTERY_CASE],

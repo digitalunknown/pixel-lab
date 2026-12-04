@@ -56,12 +56,13 @@ const full = GALLERY_EXAMPLES.find((e) => e.id === "more:battery-full")!;
 const low = GALLERY_EXAMPLES.find((e) => e.id === "more:battery-low")!;
 if (full.name !== "Battery full" || low.name !== "Battery low") fail("names", [full.name, low.name]);
 if (full.config.colors[0] !== "#14e85a") fail("full green", full.config.colors);
-if (low.config.colors[0] !== "#ff2d2d") fail("low red", low.config.colors);
+if (low.config.colors[0] !== "#ff2a2a") fail("low red", low.config.colors);
+if (full.config.colors[2] !== "#f0f1f5" || low.config.colors[2] !== "#f0f1f5") fail("case should be near-white", [full.config.colors, low.config.colors]);
 
 const g = batteryGeom(9, 9);
-if (g.nubY !== 1 || g.nubX0 !== 3 || g.nubX1 !== 5) fail("nub should be 3-wide on row 1", g);
-if (g.bodyY0 !== 2 || g.bodyY1 !== 8 || g.bodyX0 !== 1 || g.bodyX1 !== 7) fail("body 7x7 inset", g);
-if (g.inCols !== 5 || g.inRows !== 5) fail("interior 5x5", g);
+if (g.nubX0 !== 7 || g.nubX1 !== 7 || g.nubY !== 3) fail("nub should be 1 dot on the right, vertically centered", g);
+if (g.bodyX0 !== 1 || g.bodyX1 !== 6 || g.bodyY0 !== 2 || g.bodyY1 !== 5) fail("body should be 6x4, centered", g);
+if (g.inCols !== 4 || g.inRows !== 2) fail("interior 4x2", g);
 
 const full0 = gridOcc("more:battery-full", 0);
 const fullHold = gridOcc("more:battery-full", 0.72);
@@ -82,27 +83,27 @@ for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
 if (nub0 < 0.9) fail("nub should be solid at t=0", nub0);
 if (outline0 < 0.9) fail("outline should be solid at t=0", outline0);
 if (interior0 > 0.15) fail("interior should be empty at t=0", interior0);
-if (inCount0 !== 25) fail("expected 25 interior cells", inCount0);
-if (missingHold !== 0 || interiorH !== 25) fail("interior should be full at t=0.72", { interiorH, missingHold });
+if (inCount0 !== 8) fail("expected 8 interior cells", inCount0);
+if (missingHold !== 0 || interiorH !== 8) fail("interior should be full at t=0.72", { interiorH, missingHold });
 
-// Mid fill: some interior on, some off, bottom-heavy
+// Mid fill: some interior on, some off, left-heavy
 const mid = gridOcc("more:battery-full", 0.28);
-let midOn = 0, midBottom = 0, midTop = 0;
+let midOn = 0, midLeft = 0, midRight = 0;
 for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
     if (!isBatteryInterior(g, x, y)) continue;
     if (mid.g[y][x] > 0.6) {
         midOn++;
-        if (y >= g.inY1 - 1) midBottom++;
-        if (y <= g.inY0 + 1) midTop++;
+        if (x <= g.inX0 + 1) midLeft++;
+        if (x >= g.inX1 - 1) midRight++;
     }
 }
-if (midOn < 4 || midOn > 22) fail("mid fill should be partial", midOn);
-if (midBottom < 1) fail("fill should start at the bottom", { midOn, midBottom, midTop });
-if (midTop > midBottom) fail("fill should be bottom-up, not top-down", { midOn, midBottom, midTop });
+if (midOn < 2 || midOn > 6) fail("mid fill should be partial", midOn);
+if (midLeft < 1) fail("fill should start at the left", { midOn, midLeft, midRight });
+if (midRight > midLeft) fail("fill should be left-to-right, not right-to-left", { midOn, midLeft, midRight });
 
 const lowOn = gridOcc("more:battery-low", 0.1);
 const lowOff = gridOcc("more:battery-low", 0.35);
-const blink = { x: g.inX0 + Math.floor(g.inCols / 2), y: g.inY1 };
+const blink = { x: g.inX0, y: g.nubY };
 let litInteriorOn = 0, litInteriorOff = 0, outlineOn = 0, outlineOff = 0;
 for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
     if (isBatteryOutline(g, x, y)) {
@@ -132,8 +133,8 @@ console.log("PASS", JSON.stringify({
     nub: `row ${g.nubY} cols ${g.nubX0}-${g.nubX1}`,
     interior: `${g.inCols}x${g.inRows}`,
     midOn,
-    midBottom,
-    midTop,
+    midLeft,
+    midRight,
     hold: interiorH,
     blink: [blink.x, blink.y],
 }));

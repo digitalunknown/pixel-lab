@@ -13,7 +13,7 @@ function checkV307() {
   const { execSync } = require("child_process");
   try {
     const out = execSync("npx esbuild tools/check-v307-entry.ts --bundle --platform=node --format=cjs --outfile=/tmp/check-v307.cjs && node /tmp/check-v307.cjs", { cwd: __dirname + "/..", encoding: "utf8" });
-    ok(true, "v3.0.7 batteries: 9x9 vertical cell, top nub, full fills then holds, low blinks one cell", (out || "").trim().split("\n").pop());
+    ok(true, "v3.0.8 batteries: 9x9 horizontal 6x4 cell, right nub, LTR fill, near-white outline", (out || "").trim().split("\n").pop());
   } catch (e) {
     ok(false, "v3.0.7 battery checks", String(e.stdout || e.stderr || e));
   }

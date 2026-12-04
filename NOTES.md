@@ -28,6 +28,11 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.8 — Horizontal, smaller batteries with a near-white outline (Peter t394u)
+- Battery full and Battery low stay on the 9×9 grid but are now a smaller horizontal cell: a 6×4 outlined body with a 1-dot terminal nub on the right, centered so there is air around it for particles.
+- Battery full fills left to right, then holds with a charge shimmer and the same rising energy particles. Battery low still blinks a single red cell (now the leftmost interior cell, in line with the nub), with a slightly stronger red glow so it reads against the brighter case.
+- The outline is near-white (`#f0f1f5`) instead of mid-gray. Color stays locked.
+
 ## v3.0.7 — Battery full and Battery low (Peter t391u–t393u)
 - Two new gallery examples, appended after UFO: Battery full and Battery low. Both use the same 9×9 grid as Rocket, Breathe and Ripple. The motif is a vertical battery with a 3-dot terminal nub on top, a 7×7 outlined body, and a 5×5 interior.
 - Battery full fills green cells from the bottom up (left to right within each rising row), then holds full with a subtle upward charge shimmer, and loops. A bright green glow stays tight around the charge, and a few small energy particles drift up and out along the sides and above the nub, then fade.

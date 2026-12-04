@@ -604,7 +604,7 @@ export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
     return [...dots, ...halo];
 }
 
-// ---------- Batteries: 9×9 vertical cell with a top nub, glow, and energy particles (t391u–t393u) ----------
+// ---------- Batteries: 9×9 horizontal cell, right nub, glow, and energy particles (t391u–t394u) ----------
 
 export type BatteryGeom = {
     cols: number;
@@ -624,18 +624,18 @@ export type BatteryGeom = {
     inRows: number;
 };
 
-/** Vertical battery, nub on top, one row of air above the nub on a 9×9 (for rising particles). */
+/** Horizontal battery, 6×4 body and a 1-dot nub on the right, centered on the grid. */
 export function batteryGeom(cols: number, rows: number): BatteryGeom {
-    const bodyW = Math.min(7, Math.max(5, cols - 2));
-    const topAir = rows >= 9 ? 1 : 0;
-    const bodyX0 = Math.floor((cols - bodyW) / 2);
+    const bodyW = Math.min(6, Math.max(4, cols - 3));
+    const bodyH = Math.min(4, Math.max(3, rows - 4));
+    const totalW = bodyW + 1;
+    const bodyX0 = Math.floor((cols - totalW) / 2);
     const bodyX1 = bodyX0 + bodyW - 1;
-    const bodyY0 = topAir + 1;
-    const bodyY1 = rows - 1;
-    const nubY = Math.max(0, bodyY0 - 1);
-    const nubW = Math.min(3, Math.max(1, bodyW - 2));
-    const nubX0 = bodyX0 + Math.floor((bodyW - nubW) / 2);
-    const nubX1 = nubX0 + nubW - 1;
+    const bodyY0 = Math.floor((rows - bodyH) / 2);
+    const bodyY1 = bodyY0 + bodyH - 1;
+    const nubX0 = Math.min(cols - 1, bodyX1 + 1);
+    const nubX1 = nubX0;
+    const nubY = bodyY0 + Math.floor((bodyH - 1) / 2);
     const inX0 = bodyX0 + 1;
     const inX1 = bodyX1 - 1;
     const inY0 = bodyY0 + 1;
@@ -660,28 +660,29 @@ export const isBatteryInterior = (g: BatteryGeom, gx: number, gy: number) =>
 
 const FILL_END = 0.52;
 
-/** Bottom-to-top fill, left-to-right within the rising row, then a held shimmer. */
+/** Left-to-right fill by columns, then a held shimmer that travels the same way. */
 export function batteryFillOcc(g: BatteryGeom, gx: number, gy: number, t: number): number {
     if (!isBatteryInterior(g, gx, gy)) return 0;
-    const rowFromBottom = g.inY1 - gy;
     const colFromLeft = gx - g.inX0;
-    const idx = rowFromBottom * g.inCols + colFromLeft;
-    const total = g.inCols * g.inRows;
     if (t >= FILL_END) {
         const hold = (t - FILL_END) / Math.max(1e-6, 1 - FILL_END);
-        const wave = 0.5 + 0.5 * Math.sin(hold * Math.PI * 4 - rowFromBottom * 0.65);
+        const wave = 0.5 + 0.5 * Math.sin(hold * Math.PI * 4 - colFromLeft * 0.85);
         return 0.8 + 0.2 * wave;
     }
-    const level = (t / FILL_END) * total;
-    return idx < level - 0.02 ? 1 : 0;
+    const level = (t / FILL_END) * g.inCols;
+    return colFromLeft < level - 0.02 ? 1 : 0;
 }
 
-const blinkCell = (g: BatteryGeom) => ({ gx: g.inX0 + Math.floor(g.inCols / 2), gy: g.inY1 });
+/** Leftmost interior cell, aligned with the nub when that row is inside the well. */
+const blinkCell = (g: BatteryGeom) => ({
+    gx: g.inX0,
+    gy: g.inY0 <= g.nubY && g.nubY <= g.inY1 ? g.nubY : g.inY0 + Math.floor(g.inRows / 2),
+});
 
 /** Two on/off blinks per loop, slightly longer on than off so the low cell reads. */
 export function batteryBlinkOcc(t: number): number {
     const u = ((t * 2) % 1 + 1) % 1;
-    return u < 0.46 ? 1 : 0;
+    return u < 0.5 ? 1 : 0;
 }
 
 type ParticlePath = { cells: Array<[number, number]>; phase: number; cycles: number };
@@ -717,9 +718,9 @@ function isOpenCell(g: BatteryGeom, gx: number, gy: number) {
 }
 
 function fullPaths(g: BatteryGeom): ParticlePath[] {
-    const L = g.bodyX0 - 1;
-    const R = g.bodyX1 + 1;
-    const mid = g.nubX0 + Math.floor((g.nubX1 - g.nubX0) / 2);
+    const left = g.bodyX0 - 1;
+    const right = g.nubX1 + 1;
+    const midX = Math.floor((g.bodyX0 + g.bodyX1) / 2);
     const rise = (x: number, y0: number, y1: number): Array<[number, number]> => {
         const cells: Array<[number, number]> = [];
         for (let y = y0; y >= y1; y--) if (isOpenCell(g, x, y)) cells.push([x, y]);
@@ -730,27 +731,26 @@ function fullPaths(g: BatteryGeom): ParticlePath[] {
         const clean = cells.filter(([x, y]) => isOpenCell(g, x, y));
         if (clean.length) out.push({ cells: clean, phase, cycles });
     };
-    add(rise(L, g.inY1, 0), 0.00, 2);
-    add(rise(R, g.inY1, 0), 0.18, 2);
-    add([[g.nubX0 - 1, g.nubY], [g.nubX0 - 1, 0], [Math.max(0, g.nubX0 - 2), 0]], 0.07, 2.2);
-    add([[g.nubX1 + 1, g.nubY], [g.nubX1 + 1, 0], [Math.min(g.cols - 1, g.nubX1 + 2), 0]], 0.31, 2.2);
-    add([[mid, 0], [Math.max(0, mid - 1), 0]], 0.48, 1.6);
-    add([[mid, 0], [Math.min(g.cols - 1, mid + 1), 0]], 0.66, 1.6);
+    add(rise(left, g.bodyY1, 0), 0.00, 2);
+    add(rise(right, g.bodyY1, 0), 0.16, 2);
+    add([[g.inX0, g.bodyY0 - 1], [g.inX0, Math.max(0, g.bodyY0 - 2)], [Math.max(0, g.inX0 - 1), 0]], 0.08, 2);
+    add([[g.inX1, g.bodyY0 - 1], [g.inX1, Math.max(0, g.bodyY0 - 2)], [Math.min(g.cols - 1, g.inX1 + 1), 0]], 0.28, 2);
+    add([[midX, g.bodyY0 - 1], [midX, 0]], 0.46, 1.7);
+    add([[g.nubX0, g.nubY - 1], [right, Math.max(0, g.nubY - 1)], [right, 0]], 0.62, 1.9);
     return out;
 }
 
 function lowPaths(g: BatteryGeom): ParticlePath[] {
-    const L = g.bodyX0 - 1;
-    const R = g.bodyX1 + 1;
-    const mid = g.nubX0 + Math.floor((g.nubX1 - g.nubX0) / 2);
+    const left = g.bodyX0 - 1;
+    const right = g.nubX1 + 1;
     const out: ParticlePath[] = [];
     const add = (cells: Array<[number, number]>, phase: number) => {
         const clean = cells.filter(([x, y]) => isOpenCell(g, x, y));
         if (clean.length) out.push({ cells: clean, phase, cycles: 1 });
     };
-    add([[L, g.inY1], [L, g.inY1 - 1], [L, g.inY1 - 2]], 0.04);
-    add([[R, g.inY1], [R, g.inY1 - 1], [R, g.inY1 - 2]], 0.38);
-    add([[mid, 0]], 0.7);
+    add([[left, g.inY1], [left, g.inY0], [left, g.bodyY0 - 1]], 0.04);
+    add([[g.inX0, g.bodyY0 - 1], [g.inX0, 0]], 0.38);
+    add([[g.nubX0, g.nubY - 1], [right, 0]], 0.7);
     return out;
 }
 
@@ -780,7 +780,7 @@ function blinkField(g: BatteryGeom, gx: number, gy: number, t: number) {
     const c = blinkCell(g);
     const o = batteryBlinkOcc(t);
     const d = Math.hypot(gx - c.gx, gy - c.gy);
-    return o * Math.max(0, 1 - d / 1.65) ** 2;
+    return o * Math.max(0, 1 - d / 1.85) ** 2;
 }
 
 function batteryDots(cfg: Config, easing: Easing, kind: "full" | "low"): SpecialDot[] {
@@ -820,10 +820,10 @@ function batteryDots(cfg: Config, easing: Easing, kind: "full" | "low"): Special
     const fieldAt = (gx: number, gy: number, t: number) => {
         const body = kind === "full" ? fillField(g, gx, gy, t) : blinkField(g, gx, gy, t);
         const parts = pathField(paths, gx, gy, t, kind, seed);
-        return Math.max(body, parts * (kind === "full" ? 0.7 : 0.55));
+        return Math.max(body, parts * (kind === "full" ? 0.7 : 0.7));
     };
 
-    const halo = haloDots(g.cols, g.rows, easing, fieldAt, [
+    const halo = kind === "full" ? haloDots(g.cols, g.rows, easing, fieldAt, [
         {
             fill: darkenHex(energy, 0.22),
             oAt: (f) => (f > 0.3 ? Math.min(0.32, ((f - 0.3) / 0.55) * 0.32) : 0),
@@ -832,7 +832,16 @@ function batteryDots(cfg: Config, easing: Easing, kind: "full" | "low"): Special
             fill: energyHot,
             oAt: (f) => (f > 0.48 ? Math.min(0.4, ((f - 0.48) / 0.45) * 0.4) : 0),
         },
-    ], { samples: 40, minOcc: 0.1 });
+    ], { samples: 40, minOcc: 0.1 }) : haloDots(g.cols, g.rows, easing, fieldAt, [
+        {
+            fill: darkenHex(energy, 0.12),
+            oAt: (f) => (f > 0.16 ? Math.min(0.46, ((f - 0.16) / 0.55) * 0.46) : 0),
+        },
+        {
+            fill: energyHot,
+            oAt: (f) => (f > 0.3 ? Math.min(0.58, ((f - 0.3) / 0.5) * 0.58) : 0),
+        },
+    ], { samples: 40, minOcc: 0.08 });
 
     return [...dots, ...halo];
 }
