@@ -50,13 +50,13 @@ export const EARTH_COLOR_STATE = {
     showOff: false,
 };
 
-export const UFO_LIME = "#c8ff00";
-export const UFO_BLUE = "#29f0ff";
-export const UFO_MAGENTA = "#ff2edc";
-export const UFO_HULL = "#c8c8dc";
-export const UFO_DOME = "#e6e8f4";
-export const UFO_WINDOW = "#f7f9ff";
-export const UFO_BEAM = "#b8ff55";
+export const UFO_LIME = "#e8ff14";
+export const UFO_BLUE = "#14f8ff";
+export const UFO_MAGENTA = "#ff20f0";
+export const UFO_HULL = "#3d5c58";
+export const UFO_DOME = "#5a7a74";
+export const UFO_WINDOW = "#c8fff4";
+export const UFO_BEAM = "#c6ff4a";
 export const UFO_OFF = "#16161c";
 export const UFO_COLOR_STATE = {
     colors: [UFO_LIME, UFO_BLUE, UFO_MAGENTA],

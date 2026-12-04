@@ -28,6 +28,10 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.3 — Ghostly UFO hull, brighter rim lights (Peter t379u)
+- The 9×9 UFO keeps the v3.0.2 silhouette (solid dome, rim and hull, no hover bob, no mid-tone smear). The hull and dome are a dim teal-gray instead of stark white, so the lime, cyan and magenta rim lights read clearly against them.
+- All three rim lights stay visibly colored; the chasing light is fully bright. A moderate two-layer glow sits around the lights — more than v3.0.2, less haze than v3.0.1. The dome and the sparse beam get a soft, local glow.
+
 ## v3.0.2 — Sharper UFO, compact play button, 4px seeker and gallery gap (Peter t375u–t378u)
 - UFO (`more:ufo`) keeps the 9×9 grid but is redrawn as a solid silhouette: a bright dome, a defined rim, and a solid saucer row, with no hover bob or partial-brightness smear. Glow is limited to a tight halo on the chasing rim lights. The tractor beam is a sparse center column, separated from the hull by an empty row, with cells fully on or off.
 - The Builder play/pause control is a compact 28–32px filled face with a 12–14px glyph. On the phone the hit target stays 44px via invisible padding around the face.
