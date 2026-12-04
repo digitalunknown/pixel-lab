@@ -1,8 +1,8 @@
 import type { Config, Easing } from "./types";
-import type { SpecialDot } from "./special";
 import { hash } from "./rand";
 import { GRADIENT_PRESETS } from "./gradients";
 import { darkenHex, haloDots, mixHex, sampleCurve } from "./halo";
+import { UFO_BEAM, UFO_BLUE, UFO_DOME, UFO_HULL, UFO_LIME, UFO_MAGENTA, UFO_WINDOW, type SpecialDot } from "./special";
 
 export const isWeather = (c: Pick<Config, "art" | "rhythm">) => c.art === "weather" && c.rhythm === "weather";
 export const isPlasma = (c: Pick<Config, "art" | "rhythm">) => c.art === "plasma" && c.rhythm === "plasma";
@@ -473,4 +473,118 @@ export function uploadDots(cfg: Config, easing: Easing): SpecialDot[] {
         }
     }
     return out;
+}
+
+// ---------- UFO: 9×9 saucer, chasing rim lights, hover bob, flickering beam (t373u/t374u) ----------
+
+const UFO_LIGHTS: { gx: number; gy: number; fill: string }[] = [
+    { gx: 2, gy: 3, fill: UFO_LIME },
+    { gx: 4, gy: 3, fill: UFO_BLUE },
+    { gx: 6, gy: 3, fill: UFO_MAGENTA },
+];
+
+const ufoTip = (gx: number, gy: number) => gx === 4 && gy === 1;
+const ufoWindow = (gx: number, gy: number) => gx === 4 && gy === 2;
+const ufoDome = (gx: number, gy: number) => gy === 2 && gx >= 3 && gx <= 5 && !ufoWindow(gx, gy);
+const ufoRim = (gx: number, gy: number) => gy === 3 && gx >= 1 && gx <= 7;
+const ufoBelly = (gx: number, gy: number) => gy === 4 && gx >= 2 && gx <= 6;
+
+/** 0 at rest, 1 when the ship has bobbed up one row. */
+const ufoBob = (t: number) => 0.5 - 0.5 * Math.cos(t * Math.PI * 2);
+
+const ufoSample = (gx: number, gy: number, t: number, mask: (x: number, y: number) => boolean) => {
+    const y = gy + ufoBob(t);
+    const y0 = Math.floor(y);
+    const f = y - y0;
+    let o = 0;
+    if (mask(gx, y0)) o += 1 - f;
+    if (mask(gx, y0 + 1)) o += f;
+    return Math.min(1, o);
+};
+
+const ufoLightOcc = (i: number, t: number) => {
+    const phase = ((t * 3 - i / 3) % 1 + 1) % 1;
+    const wave = 0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
+    return 0.22 + 0.78 * wave ** 1.15;
+};
+
+export function ufoDots(cfg: Config, easing: Easing): SpecialDot[] {
+    const { cols, rows, seed } = cfg;
+    const dots: SpecialDot[] = [];
+    const add = (gx: number, gy: number, fill: string, oAt: (t: number) => number, overlay = false) => {
+        const stops = sampleCurve(oAt, easing, 48);
+        if (!stops.some((s) => s.o > 0.04)) return;
+        dots.push({ gx, gy, fill, overlay, p: 0, stops });
+    };
+
+    for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+            add(gx, gy, UFO_DOME, (t) => ufoSample(gx, gy, t, (x, y) => ufoTip(x, y) || ufoDome(x, y)) * (0.88 + 0.12 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2))));
+            add(gx, gy, UFO_WINDOW, (t) => ufoSample(gx, gy, t, ufoWindow) * (0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * Math.PI * 4))));
+            add(gx, gy, UFO_HULL, (t) => ufoSample(gx, gy, t, (x, y) => ufoRim(x, y) || ufoBelly(x, y)) * 0.92);
+            for (let i = 0; i < UFO_LIGHTS.length; i++) {
+                const L = UFO_LIGHTS[i];
+                add(gx, gy, L.fill, (t) => ufoSample(gx, gy, t, (x, y) => x === L.gx && y === L.gy) * ufoLightOcc(i, t), true);
+            }
+            const beamFill = mixHex(UFO_BEAM, "#143000", Math.max(0, Math.min(1, (gy - 4) / 5)));
+            add(gx, gy, beamFill, (t) => {
+                const belly = 4 - ufoBob(t);
+                const depth = gy - belly;
+                if (depth < 0.45) return 0;
+                const half = 0.45 + depth * 0.55;
+                const dx = Math.abs(gx - 4);
+                if (dx > half + 0.15) return 0;
+                const edge = Math.max(0, 1 - Math.max(0, dx - (half - 0.35)) / 0.85);
+                const fade = Math.max(0, 1 - (depth - 0.45) / 4.2);
+                const flick = 0.52 + 0.48 * Math.sin(t * 22 + gx * 1.7 + gy * 2.1 + hash(seed, gx, gy) * 6.3);
+                const spook = 0.78 + 0.22 * Math.sin(t * 9 + gy * 1.4);
+                return Math.min(1, fade * edge * flick * spook);
+            }, true);
+        }
+    }
+
+    const halo = haloDots(cols, rows, easing, (gx, gy, t) => {
+        let f = 0;
+        const b = ufoBob(t);
+        for (let i = 0; i < UFO_LIGHTS.length; i++) {
+            const L = UFO_LIGHTS[i];
+            const d = Math.hypot(gx - L.gx, gy - (L.gy - b));
+            f = Math.max(f, ufoLightOcc(i, t) * Math.max(0, 1 - d / 2.15) ** 2);
+        }
+        const dw = Math.hypot(gx - 4, gy - (2 - b));
+        f = Math.max(f, 0.65 * Math.max(0, 1 - dw / 1.5) ** 2);
+        const belly = 4 - b;
+        if (gy > belly) {
+            const depth = gy - belly;
+            const fade = Math.max(0, 1 - depth / 4.2);
+            const d = Math.abs(gx - 4);
+            f = Math.max(f, fade * 0.5 * Math.max(0, 1 - d / 1.8) ** 2 * (0.6 + 0.4 * Math.sin(t * 22 + gy)));
+        }
+        return f;
+    }, [
+        {
+            fill: (gx, gy) => {
+                let best = UFO_BLUE, bd = 99;
+                for (const L of UFO_LIGHTS) {
+                    const d = Math.hypot(gx - L.gx, gy - L.gy);
+                    if (d < bd) { bd = d; best = L.fill; }
+                }
+                return darkenHex(best, 0.42);
+            },
+            oAt: (f) => Math.max(0, Math.min(0.55, (f - 0.04) / 0.7)),
+        },
+        {
+            fill: (gx, gy) => {
+                let best = UFO_LIME, bd = 99;
+                for (const L of UFO_LIGHTS) {
+                    const d = Math.hypot(gx - L.gx, gy - L.gy);
+                    if (d < bd) { bd = d; best = L.fill; }
+                }
+                return best;
+            },
+            oAt: (f) => Math.max(0, Math.min(0.72, (f - 0.22) / 0.55)),
+        },
+    ], { samples: 48, minOcc: 0.04 });
+
+    return [...dots, ...halo];
 }

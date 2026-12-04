@@ -4,8 +4,8 @@ const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const launch = require("./next-launch.cjs");
 const base = process.argv[2] || "http://127.0.0.1:4300/";
-const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador", "more:pacman", "more:marquee"];
-const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee"];
+const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador", "more:pacman", "more:marquee", "more:ufo"];
+const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee", "UFO"];
 let fails = 0;
 const ok = (c, name, extra = "") => { console.log(`${c ? "PASS" : "FAIL"} ${name}${extra ? "  " + extra : ""}`); if (!c) fails++; };
 const md5 = (b) => crypto.createHash("md5").update(b).digest("hex");
@@ -21,7 +21,7 @@ async function gallery(eng) {
     await p.waitForTimeout(2000);
     const tag = `[${eng} ${vp.n}]`;
     const cards = await p.$$eval("[data-testid=gallery-card]", (cs) => cs.map((c) => ({ id: c.dataset.example, name: c.querySelector("[data-testid=gallery-card-title]").textContent })));
-    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly the ported examples, in order (Peter's 14 plus Pac-Man and Marquee)`, cards.map((c) => c.name).join(", "));
+    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly the ported examples, in order (Peter's 14 plus Pac-Man, Marquee and UFO)`, cards.map((c) => c.name).join(", "));
     ok(JSON.stringify(cards.map((c) => c.name)) === JSON.stringify(NAMES), `${tag} card names`);
     const typo = await p.$eval("[data-testid=gallery-card-title]", (e) => { const s = getComputedStyle(e); return { w: s.fontWeight, color: s.color }; });
     ok(typo.w === "400", `${tag} titles are regular weight`, typo.w);
@@ -184,6 +184,8 @@ async function builder(eng) {
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for US Flag`);
   await pick("Pac-Man");
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Pac-Man`);
+  await pick("UFO");
+  ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for UFO`);
   await pick("Local time");
   ok((await p.getByTestId("playback").count()) === 0, `${tag} transport is hidden for the live clock`);
   ok((await p.getByRole("slider", { name: "Speed" }).count()) === 0, `${tag} Speed is hidden for the live clock`);

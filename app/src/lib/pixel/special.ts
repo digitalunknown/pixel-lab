@@ -50,12 +50,27 @@ export const EARTH_COLOR_STATE = {
     showOff: false,
 };
 
-export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c) || (c.art === "globe" && c.rhythm === "globe");
+export const UFO_LIME = "#c8ff00";
+export const UFO_BLUE = "#29f0ff";
+export const UFO_MAGENTA = "#ff2edc";
+export const UFO_HULL = "#6e6e88";
+export const UFO_DOME = "#9aa0c4";
+export const UFO_WINDOW = "#e8f2ff";
+export const UFO_BEAM = "#b8ff55";
+export const UFO_OFF = "#16161c";
+export const UFO_COLOR_STATE = {
+    colors: [UFO_LIME, UFO_BLUE, UFO_MAGENTA],
+    colorOff: UFO_OFF,
+    colorMap: "scatter" as const,
+};
+export const isUfo = (c: Pick<Config, "art" | "rhythm">) => c.art === "ufo" && c.rhythm === "ufo";
+
+export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c) || isUfo(c) || (c.art === "globe" && c.rhythm === "globe");
 export const lockedColorState = (c: Pick<Config, "art" | "rhythm">) =>
-    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : (c.art === "globe" && c.rhythm === "globe") ? EARTH_COLOR_STATE : null;
+    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : isUfo(c) ? UFO_COLOR_STATE : (c.art === "globe" && c.rhythm === "globe") ? EARTH_COLOR_STATE : null;
 
 export const isChoreographed = (c: Pick<Config, "rhythm">) =>
-    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar" || c.rhythm === "weather" || c.rhythm === "plasma" || c.rhythm === "lava" || c.rhythm === "think" || c.rhythm === "upload" || c.rhythm === "globe";
+    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar" || c.rhythm === "weather" || c.rhythm === "plasma" || c.rhythm === "lava" || c.rhythm === "think" || c.rhythm === "upload" || c.rhythm === "globe" || c.rhythm === "ufo";
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 

@@ -2,7 +2,7 @@ import { ART_BY_ID } from "./arts";
 import { RHYTHM_BY_ID } from "./rhythms";
 import { isDotShape } from "./dot-shape";
 import type { Config, Kind, Rhythm } from "./types";
-import { EARTH_COLOR_STATE, FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, isFlame, isLegacySunset, isPacman, isRocket, isUsFlag } from "./special";
+import { EARTH_COLOR_STATE, FLAG_COLOR_STATE, FLAME_COLOR_STATE, PACMAN_COLOR_STATE, ROCKET_COLOR_STATE, UFO_COLOR_STATE, isFlame, isLegacySunset, isPacman, isRocket, isUfo, isUsFlag } from "./special";
 import { DEFAULT_MARQUEE_TEXT } from "./pixel-font";
 import { GRADIENT_PRESETS } from "./gradients";
 
@@ -77,6 +77,7 @@ export function withLockedColors(c: Config): Config {
     if (c.art === "rocket" || isRocket(c) || isLegacySunset(c)) return { ...c, art: "rocket", rhythm: "rocket", ...ROCKET_COLOR_STATE };
     if (c.art === "flame" || isFlame(c)) return { ...c, art: "flame", rhythm: "flame", ...FLAME_COLOR_STATE };
     if (c.art === "pacman" || isPacman(c)) return { ...c, art: "pacman", rhythm: "pacman", ...PACMAN_COLOR_STATE };
+    if (c.art === "ufo" || isUfo(c)) return { ...c, art: "ufo", rhythm: "ufo", ...UFO_COLOR_STATE };
     return c;
 }
 
@@ -168,10 +169,11 @@ export const LOADER_PRESETS: LoaderPreset[] = [
     L("plasma", "Plasma", "plasma", "plasma", { glow: 1, duration: 2.4, showOff: false, floor: 0, cols: 9, rows: 9, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid", dotShape: "round" }),
     L("lava", "Lava lamp", "lava", "lava", { glow: 1, duration: 5, showOff: false, floor: 0, cols: 9, rows: 9, colors: ["#ff4a12"], colorOff: "#1a0808", dotShape: "round" }),
     L("globe", "Earth", "globe", "globe", { glow: 1, duration: 8, stagger: 0, direction: "right", floor: 0, easing: "linear", dotShape: "round", cols: 9, rows: 9, ...EARTH_COLOR_STATE }),
+    L("ufo", "UFO", "ufo", "ufo", { glow: 1, duration: 3.2, showOff: true, floor: 0, cols: 9, rows: 9, dotShape: "round", ...UFO_COLOR_STATE }),
 ];
 
 /** Character / novelty loaders shown on the More tab of the preset picker. */
-export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame", "marquee", "clock", "weather", "plasma", "lava", "globe"]);
+export const MORE_LOADER_IDS = new Set(["pacman", "usflag", "rocket", "flame", "marquee", "clock", "weather", "plasma", "lava", "globe", "ufo"]);
 export const MAIN_LOADER_PRESETS = LOADER_PRESETS.filter((p) => !MORE_LOADER_IDS.has(p.id));
 export const MORE_LOADER_PRESETS = LOADER_PRESETS.filter((p) => MORE_LOADER_IDS.has(p.id));
 
@@ -288,6 +290,7 @@ export function applyLoaderPreset(p: LoaderPreset, keep?: ColorState, dirty?: It
         p.id === "rocket" ? ROCKET_COLOR_STATE :
         p.id === "flame" ? FLAME_COLOR_STATE :
         p.id === "globe" ? EARTH_COLOR_STATE :
+        p.id === "ufo" ? UFO_COLOR_STATE :
         null;
     const forcedColors = lockedColors;
     if (dirty != null && keep) {

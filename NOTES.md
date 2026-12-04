@@ -12,7 +12,7 @@
 
 ## Pixel Lab Next — WebGL rebuild (branch `rebuild-webgl`, Peter t351u/t353u). NOT on prod.
 - Why: v2.55 still felt buggy next to dotsengine.dev. Rebuild on Dots-Engine-style tech, port only Peter's picks.
-- Peter's 14, in his order (`app/src/next/examples.ts` NEXT_IDS), plus Pac-Man (t360u, more:pacman, 9×9) and Marquee (t363u, more:marquee, 43×9): Rocket (more:rocket), US Flag (more:usflag), Local time (more:clock), Lava lamp (more:lava 9x9), Sparkle (loader:sparkle 13x13), Heartbeat, Equalizer, Wave, Breathe, Rain, Typewriter (loader:type), Fireworks, Ripple (loader:pond), Aventador, Pac-Man, Marquee. Any GALLERY_EXAMPLES id works; `?ids=all` / `?ids=a,b` override for tests.
+- Peter's 14, in his order (`app/src/next/examples.ts` NEXT_IDS), plus Pac-Man (t360u, more:pacman, 9×9), Marquee (t363u, more:marquee, 43×9) and UFO (t373u/t374u, more:ufo, 9×9): Rocket (more:rocket), US Flag (more:usflag), Local time (more:clock), Lava lamp (more:lava 9x9), Sparkle (loader:sparkle 13x13), Heartbeat, Equalizer, Wave, Breathe, Rain, Typewriter (loader:type), Fireworks, Ripple (loader:pond), Aventador, Pac-Man, Marquee, UFO. Any GALLERY_EXAMPLES id works; `?ids=all` / `?ids=a,b` override for tests.
 - Gallery chrome (t359u/t361u): 1 column on phone, 3 from md (tablet) up; no inner well (animation sits on the card); card fill is color-mix(55% bg-secondary, 45% bg-primary) — a touch darker than bg-secondary, still lighter than the page. Titles are regular weight (`font-normal`) in a slightly dimmer gray (`text-secondary`). The card button uses Settings04 ("Open in Builder") instead of the edit pencil.
 - Aventador (t364u): the 11-wide motif put the right chevron's arms on the last column, so its middle-row tip (one column past the arms) was missing. Motif is now 12×5, centered on the 16×9 bake with even 2-col margins; all three chevrons point. Shared `arts.ts`, so /classic on this branch also gets the tip.
 - Fireworks (t361u): same yellow palette, no cfg.glow change (gallery footprint stays). The halo fill is a less-darkened yellow with a wider, brighter falloff, and the pre-blurred glow texels are lifted 1.85× (clamped) so the burst and launch trail read at gallery size.
@@ -28,10 +28,11 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
-## v3.0.1 — Filled play/pause, wider gallery, muted looping seeker (Peter t369u–t372u)
+## v3.0.1 — Filled play/pause, wider gallery, muted looping seeker, UFO (Peter t369u–t374u)
 - Play and pause glyphs are solid filled shapes (not stroke icons). The divider line above the Builder transport is removed.
 - Gallery max width is 1600px (was 72rem / 1152px) so the 3-column cards read larger on big screens. The Gallery/Builder toggle is centered in the header.
 - When loop is on, the seek fill and time readout wrap back to 0 at the end of each cycle (no reverse tween). The seek bar uses low-contrast grays: a 1px track, a muted fill, and a small thumb — no bright white or brand color.
+- UFO (`more:ufo`) is a 9×9 saucer — same grid as the Flag and Rocket — with a dome, three chasing rim lights (lime, electric blue, magenta), a hot glow halo, a hovering bob, and a flickering downward tractor beam. Color is locked like Rocket.
 
 ## v3.0 — Pixel Lab Next becomes the live site (Peter t351u–t366u)
 - The shared WebGL2 rebuild (pre-baked frames, one rAF, per-card canvases) is now the production app at https://pixel-lab-taupe.vercel.app. Version jumps to 3.0 because this is a new engine, not another 2.x gallery fix.
