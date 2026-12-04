@@ -54,7 +54,16 @@ float sdShape(vec2 q, float h) {
     if (uShape == 2) return length(q) - h;
     vec2 a = abs(q);
     if (uShape == 3) return (a.x + a.y - h) * 0.70710678;
-    if (uShape == 4) return max(a.y - h, (2.0 * a.x + a.y - 2.0 * h) * 0.4472136);
+    if (uShape == 4) {
+        // regular flat-top hex inscribed in the cell: width 2h, height √3 h (not a stretched square)
+        vec2 p = a;
+        vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
+        p = abs(p);
+        p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;
+        float r = h * 0.866025404;
+        p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
+        return length(p) * sign(p.y);
+    }
     float t = h / 3.0;
     return min(sdBox(q, vec2(h, t)), sdBox(q, vec2(t, h)));
 }
@@ -90,6 +99,10 @@ export interface CardOpts {
     speed?: number;
     /** frozen time in seconds (tests / frame sheets) */
     freezeAt?: number | null;
+    /** false pauses the card; default is playing */
+    playing?: boolean;
+    /** false plays once and stops on the last frame; default is looping */
+    loop?: boolean;
 }
 
 interface Card {
@@ -114,6 +127,10 @@ interface Card {
     sx: number;
     sy: number;
     t0: number;
+    /** seconds already elapsed when playback last started or sought */
+    timeBase: number;
+    /** wall-clock seconds (performance.now/1000) at that start or seek */
+    syncAt: number;
     frame: number;
     liveKey?: string;
     /** frames drawn (tests) */
@@ -227,7 +244,7 @@ class Renderer {
     }
 
     add(el: HTMLCanvasElement, cfg: Config, opts: CardOpts = {}): Card {
-        const card: Card = { el, ctx: el.getContext("2d", { alpha: true })!, cfg, baked: null, visible: false, opts, cssW: 0, cssH: 0, W: 0, H: 0, aW: 0, aH: 0, ax: 0, ay: 0, sx: 0, sy: 0, t0: 0, frame: -1, draws: 0 };
+        const card: Card = { el, ctx: el.getContext("2d", { alpha: true })!, cfg, baked: null, visible: false, opts, cssW: 0, cssH: 0, W: 0, H: 0, aW: 0, aH: 0, ax: 0, ay: 0, sx: 0, sy: 0, t0: 0, timeBase: 0, syncAt: 0, frame: -1, draws: 0 };
         this.cards.add(card);
         this.pending.push(card);
         this.io.observe(el);
@@ -241,8 +258,43 @@ class Renderer {
             card.baked = null;
             this.pending.unshift(card);
         } else if (cfg) card.cfg = cfg;
-        if (opts) card.opts = opts;
+        if (opts) {
+            const now = performance.now() / 1000;
+            const speedChange = (opts.speed ?? card.opts.speed ?? 1) !== (card.opts.speed ?? 1);
+            const playChange = opts.playing !== undefined && (opts.playing !== false) !== (card.opts.playing !== false);
+            if ((speedChange || playChange) && opts.freezeAt == null) {
+                card.timeBase = this.timeOf(card, performance.now());
+                card.syncAt = now;
+            }
+            card.opts = { ...card.opts, ...opts };
+        }
         card.frame = -1;
+        this.kick();
+    }
+
+    /** Current animation time in seconds (honours pause, loop-off, speed, and freezeAt). */
+    timeOf(c: Card, nowMs = typeof performance !== "undefined" ? performance.now() : 0): number {
+        const speed = c.opts.speed ?? 1;
+        if (c.opts.freezeAt != null) return c.opts.freezeAt * speed;
+        const playing = c.opts.playing !== false;
+        let T = c.timeBase + (playing ? (nowMs / 1000 - c.syncAt) * speed : 0);
+        const period = c.baked?.period ?? 0;
+        if (period > 0 && c.opts.loop === false && T >= period) {
+            T = period;
+            if (playing) {
+                c.opts.playing = false;
+                c.timeBase = period;
+                c.syncAt = nowMs / 1000;
+            }
+        }
+        return Math.max(0, T);
+    }
+
+    /** Seek to a time in seconds without changing play/pause. */
+    setTime(c: Card, time: number) {
+        c.timeBase = Math.max(0, time);
+        c.syncAt = performance.now() / 1000;
+        c.frame = -1;
         this.kick();
     }
 
@@ -361,7 +413,7 @@ class Renderer {
         this.stats.totalMs += ms;
         this.stats.maxMs = Math.max(this.stats.maxMs, ms);
         // keep running while anything visible is animated (or waiting to bake)
-        const more = vis.some((c) => c.baked!.frames > 1 || c.baked!.live || c.frame < 0) || this.pending.length > 0;
+        const more = this.pending.length > 0 || vis.some((c) => this.isAnimating(c));
         // (worker results call kick() themselves)
         if (more) this.kick();
     };
@@ -369,9 +421,24 @@ class Renderer {
     private frameOf(c: Card, now: number): number {
         const b = c.baked!;
         if (b.frames <= 1) return 0;
-        const T = (c.opts.freezeAt != null ? c.opts.freezeAt : now / 1000) * (c.opts.speed ?? 1);
-        const u = T / b.period;
-        return Math.min(b.frames - 1, Math.floor((u - Math.floor(u)) * b.frames));
+        const T = this.timeOf(c, now);
+        const period = b.period || 1;
+        let u = T / period;
+        if (c.opts.loop === false) u = Math.min(1, Math.max(0, u));
+        else u = u - Math.floor(u);
+        if (u >= 1) return b.frames - 1;
+        return Math.min(b.frames - 1, Math.floor(u * b.frames));
+    }
+
+    private isAnimating(c: Card): boolean {
+        if (!c.baked) return true;
+        if (c.frame < 0) return true;
+        if (c.opts.freezeAt != null) return false;
+        if (c.opts.playing === false) return false;
+        if (c.baked.live) return true;
+        if (c.baked.frames <= 1) return false;
+        if (c.opts.loop === false && this.timeOf(c) >= c.baked.period - 1e-6) return false;
+        return true;
     }
 
     private sizeCard(c: Card) {
@@ -618,7 +685,7 @@ class Renderer {
             // one cell's path in model units around (0,0)
             if (b.shape === 2) dot.arc(0, 0, h, 0, Math.PI * 2);
             else if (b.shape === 3) { dot.moveTo(0, -h); dot.lineTo(h, 0); dot.lineTo(0, h); dot.lineTo(-h, 0); dot.closePath(); }
-            else if (b.shape === 4) { dot.moveTo(-h / 2, -h); dot.lineTo(h / 2, -h); dot.lineTo(h, 0); dot.lineTo(h / 2, h); dot.lineTo(-h / 2, h); dot.lineTo(-h, 0); dot.closePath(); }
+            else if (b.shape === 4) { const hy = h * Math.sqrt(3) / 2; dot.moveTo(-h / 2, -hy); dot.lineTo(h / 2, -hy); dot.lineTo(h, 0); dot.lineTo(h / 2, hy); dot.lineTo(-h / 2, hy); dot.lineTo(-h, 0); dot.closePath(); }
             else if (b.shape === 5) { const t = h / 3; dot.rect(-h, -t, s, 2 * t); dot.rect(-t, -h, 2 * t, s); }
             else if (b.shape === 1 && "roundRect" in dot) (dot as Path2D & { roundRect: (...a: number[]) => void }).roundRect(-h, -h, s, s, b.cornerR);
             else dot.rect(-h, -h, s, s);

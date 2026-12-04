@@ -1105,7 +1105,7 @@ export function fireworksHaloDots(cfg: Config, easing: Easing): SpecialDot[] {
     const fwRMax = Math.max(0.5, Math.min(fwMx, fwMy, cols - 1 - fwMx) - 0.2);
     const seed = cfg.seed;
     const yellow = cfg.colors[0] ?? "#ffd000";
-    const fill = darkenHex(yellow, 0.62);
+    const fill = darkenHex(yellow, 0.32);
     const occ: Array<Array<(t: number) => number>> = [];
     for (let gy = 0; gy < rows; gy++) {
         occ[gy] = [];
@@ -1146,10 +1146,10 @@ export function fireworksHaloDots(cfg: Config, easing: Easing): SpecialDot[] {
                 if (o < 0.04) continue;
                 const d = Math.hypot(gx - x, gy - y);
                 const launchCol = Math.abs(x - fwMx) < 0.51 && y > fwMy;
-                const half = launchCol && t < 0.3 ? 1.65 : 2.0;
+                const half = launchCol && t < 0.3 ? 2.15 : 2.45;
                 f = Math.max(f, o * Math.max(0, 1 - d / half) ** 2);
             }
         }
         return f;
-    }, [{ fill, oAt: (f) => Math.max(0, Math.min(0.45, (f - 0.06) / 0.7)) }], { samples: 48, minOcc: 0.04 });
+    }, [{ fill, oAt: (f) => Math.max(0, Math.min(0.72, (f - 0.04) / 0.65)) }], { samples: 48, minOcc: 0.04 });
 }

@@ -137,14 +137,14 @@ export function bakeConfig(cfg: Config): Baked {
         for (let i = 0; i < N; i++) {
             const o = base + i * 8;
             const ca = col[i * 4 + 3];
-            out[o] = Math.round(col[i * 4]);
-            out[o + 1] = Math.round(col[i * 4 + 1]);
-            out[o + 2] = Math.round(col[i * 4 + 2]);
-            out[o + 3] = Math.round(ca * 255);
-            out[o + 4] = Math.round(glo[i * 4]);
-            out[o + 5] = Math.round(glo[i * 4 + 1]);
-            out[o + 6] = Math.round(glo[i * 4 + 2]);
-            out[o + 7] = Math.round(glo[i * 4 + 3] * 255);
+            out[o] = Math.min(255, Math.round(col[i * 4]));
+            out[o + 1] = Math.min(255, Math.round(col[i * 4 + 1]));
+            out[o + 2] = Math.min(255, Math.round(col[i * 4 + 2]));
+            out[o + 3] = Math.min(255, Math.round(ca * 255));
+            out[o + 4] = Math.min(255, Math.round(glo[i * 4]));
+            out[o + 5] = Math.min(255, Math.round(glo[i * 4 + 1]));
+            out[o + 6] = Math.min(255, Math.round(glo[i * 4 + 2]));
+            out[o + 7] = Math.min(255, Math.round(glo[i * 4 + 3] * 255));
         }
     };
 
@@ -225,6 +225,11 @@ export function bakeConfig(cfg: Config): Baked {
         };
         glowData = new Uint8Array(frames * gw * gh * 4);
         if (!clock) for (let f = 0; f < frames; f++) glowGrid(data, f * N * 8, glowData, f * gw * gh * 4);
+        // Fireworks (t361u): keep the yellow palette, but the burst and launch trail read dim at gallery size.
+        // glowPeak is already capped at 1, so we lift the pre-blurred glow texels instead (and clamp).
+        if (cfg.rhythm === "fireworks" && glowData) {
+            for (let i = 0; i < glowData.length; i++) glowData[i] = Math.min(255, Math.round(glowData[i] * 1.85));
+        }
     }
     const b: Baked = {
         key: JSON.stringify({ ...cfg, size: 0 }),

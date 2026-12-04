@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Edit01 } from "@untitledui/icons";
+import { Settings04 } from "@untitledui/icons";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import type { GalleryExample } from "@/lib/pixel/catalog";
 import { DEFAULT_PREVIEW_SIZE, viewCells } from "@/lib/pixel/presets";
 import { NextArt } from "./next-art";
+
+/** Slightly darker than bg-secondary, still lighter than the page (bg-primary). Uses the two tokens so it stays on the dark theme. */
+export const CARD_BG = "color-mix(in srgb, var(--color-bg-secondary) 55%, var(--color-bg-primary))";
 
 export function NextCard({ example, onOpen }: { example: GalleryExample; onOpen: (id: string) => void }) {
     const natural = example.config.size || DEFAULT_PREVIEW_SIZE;
@@ -27,13 +30,13 @@ export function NextCard({ example, onOpen }: { example: GalleryExample; onOpen:
     const draw = Math.max(8, Math.round(natural * fit));
 
     return (
-        <article data-testid="gallery-card" data-example={example.id} className="flex flex-col gap-3 rounded-3xl bg-secondary p-3 sm:p-4">
-            <div ref={well} className="flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary sm:rounded-lg" data-testid="gallery-preview">
+        <article data-testid="gallery-card" data-example={example.id} className="flex flex-col gap-3 rounded-3xl p-3 sm:p-4" style={{ background: CARD_BG }}>
+            <div ref={well} className="flex h-44 w-full shrink-0 items-center justify-center" data-testid="gallery-preview">
                 <NextArt config={example.config} width={draw} />
             </div>
             <div className="flex items-center justify-between gap-2 px-1">
-                <h3 className="min-w-0 truncate text-sm font-medium text-primary" data-testid="gallery-card-title">{example.name}</h3>
-                <ButtonUtility size="xs" color="tertiary" className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" icon={Edit01} tooltip="Open in Builder" onPress={() => onOpen(example.id)} data-testid="gallery-remix" />
+                <h3 className="min-w-0 truncate text-sm font-normal text-secondary" data-testid="gallery-card-title">{example.name}</h3>
+                <ButtonUtility size="xs" color="tertiary" className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" icon={Settings04} tooltip="Open in Builder" onPress={() => onOpen(example.id)} data-testid="gallery-remix" />
             </div>
         </article>
     );

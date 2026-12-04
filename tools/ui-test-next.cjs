@@ -4,8 +4,8 @@ const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const launch = require("./next-launch.cjs");
 const base = process.argv[2] || "http://127.0.0.1:4300/";
-const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador"];
-const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador"];
+const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador", "more:pacman", "more:marquee"];
+const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee"];
 let fails = 0;
 const ok = (c, name, extra = "") => { console.log(`${c ? "PASS" : "FAIL"} ${name}${extra ? "  " + extra : ""}`); if (!c) fails++; };
 const md5 = (b) => crypto.createHash("md5").update(b).digest("hex");
@@ -21,18 +21,20 @@ async function gallery(eng) {
     await p.waitForTimeout(2000);
     const tag = `[${eng} ${vp.n}]`;
     const cards = await p.$$eval("[data-testid=gallery-card]", (cs) => cs.map((c) => ({ id: c.dataset.example, name: c.querySelector("[data-testid=gallery-card-title]").textContent })));
-    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly Peter's 14 examples, in his order`, cards.map((c) => c.name).join(", "));
+    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly the ported examples, in order (Peter's 14 plus Pac-Man and Marquee)`, cards.map((c) => c.name).join(", "));
     ok(JSON.stringify(cards.map((c) => c.name)) === JSON.stringify(NAMES), `${tag} card names`);
+    const typo = await p.$eval("[data-testid=gallery-card-title]", (e) => { const s = getComputedStyle(e); return { w: s.fontWeight, color: s.color }; });
+    ok(typo.w === "400", `${tag} titles are regular weight`, typo.w);
     const mode = await p.evaluate(() => window.__pixelNext.mode);
     ok(mode === "webgl2", `${tag} shared WebGL2 renderer`, mode);
-    ok((await p.$$("[data-testid=gallery-card] canvas")).length === 14, `${tag} one plain 2D canvas per card (no per-card GL contexts/workers)`);
+    ok((await p.$$("[data-testid=gallery-card] canvas")).length === ORDER.length, `${tag} one plain 2D canvas per card (no per-card GL contexts/workers)`);
     // one rAF loop, no cap: every visible card is drawn, offscreen ones are not
     const s0 = await p.evaluate(() => window.__pixelNext.debugCards());
     await p.waitForTimeout(1000);
     const s1 = await p.evaluate(() => window.__pixelNext.debugCards());
     const vis = s1.filter((c) => c.visible && s0.find((d) => d.id === c.id)?.visible);
     const stalled = vis.filter((c) => c.draws <= s0.find((d) => d.id === c.id).draws && c.id !== "more:clock");
-    ok(vis.length >= (vp.n === "desktop" ? 12 : 3) && stalled.length === 0, `${tag} every visible card redraws (no cap)`, `visible ${vis.length}, stalled ${stalled.map((c) => c.id)}`);
+    ok(vis.length >= (vp.n === "desktop" ? 9 : 3) && stalled.length === 0, `${tag} every visible card redraws (no cap)`, `visible ${vis.length}, stalled ${stalled.map((c) => c.id)}`);
     const hidden = s1.filter((c) => !c.visible && !s0.find((d) => d.id === c.id)?.visible);
     ok(hidden.every((c) => c.draws === s0.find((d) => d.id === c.id).draws), `${tag} off-screen cards are not drawn`, `${hidden.length} off-screen`);
     // continuous scroll: cards stay live while moving, frame rate holds
@@ -83,10 +85,48 @@ async function gallery(eng) {
       // chrome rules
       const dark = await p.evaluate(() => document.documentElement.classList.contains("dark-mode"));
       ok(dark, `${tag} dark-only chrome`);
-      const st = await p.$eval("[data-testid=gallery-card]", (c) => ({ r: getComputedStyle(c).borderRadius, well: c.querySelector("[data-testid=gallery-preview]").getBoundingClientRect().height }));
-      ok(st.r === "24px" && Math.round(st.well) === 176, `${tag} rounded-3xl card, h-44 well`, JSON.stringify(st));
-      const cols = await p.$$eval("[data-testid=gallery-card]", (cs) => new Set(cs.slice(0, 6).map((c) => Math.round(c.getBoundingClientRect().top))).size);
-      ok(cols <= 2, `${tag} multi-column grid on desktop`);
+      const st = await p.$eval("[data-testid=gallery-card]", (c) => {
+        const preview = c.querySelector("[data-testid=gallery-preview]");
+        const rgb = (css) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 1;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.fillStyle = css;
+          ctx.fillRect(0, 0, 1, 1);
+          const d = ctx.getImageData(0, 0, 1, 1).data;
+          return { r: d[0], g: d[1], b: d[2], lum: (d[0] * 0.2126 + d[1] * 0.7152 + d[2] * 0.0722) / 255, css };
+        };
+        const sample = (cls) => {
+          const el = document.createElement("div");
+          el.className = cls;
+          el.style.width = el.style.height = "8px";
+          document.body.appendChild(el);
+          const v = rgb(getComputedStyle(el).backgroundColor);
+          el.remove();
+          return v;
+        };
+        const card = rgb(getComputedStyle(c).backgroundColor);
+        const page = sample("bg-primary");
+        const secondary = sample("bg-secondary");
+        const out = {
+          r: getComputedStyle(c).borderRadius,
+          previewH: preview.getBoundingClientRect().height,
+          previewBg: getComputedStyle(preview).backgroundColor,
+          cardLum: card.lum,
+          pageLum: page.lum,
+          secondaryLum: secondary.lum,
+          cardRgb: card.css,
+          pageRgb: page.css,
+          secondaryRgb: secondary.css,
+        };
+        return out;
+      });
+      ok(st.r === "24px" && Math.round(st.previewH) === 176, `${tag} rounded-3xl card, h-44 preview (no inner well)`, JSON.stringify(st));
+      const transparent = st.previewBg === "rgba(0, 0, 0, 0)" || st.previewBg === "transparent";
+      ok(transparent, `${tag} no dark well behind the animation`, st.previewBg);
+      ok(st.cardLum > st.pageLum + 0.002 && st.cardLum < st.secondaryLum - 0.002, `${tag} card is slightly darker than bg-secondary, still lighter than the page`, JSON.stringify({ card: +st.cardLum.toFixed(4), secondary: +st.secondaryLum.toFixed(4), page: +st.pageLum.toFixed(4) }));
+      const cols = await p.$$eval("[data-testid=gallery-card]", (cs) => new Set(cs.slice(0, 9).map((c) => Math.round(c.getBoundingClientRect().left))).size);
+      ok(cols === 3, `${tag} 3-column grid on desktop`, String(cols));
       // open in builder
       await p.click("[data-example='more:lava'] [data-testid=gallery-remix]");
       await p.waitForURL(/builder\?example=more%3Alava|builder\?example=more:lava/);
@@ -114,10 +154,45 @@ async function builder(eng) {
   ok(!!a, `${tag} preview renders`);
   const step = async (label, fn) => { const before = await shot(); await fn(); await p.waitForTimeout(900); const after = await shot(); ok(before !== after, `${tag} ${label} changes the live preview`); };
   await step("dot shape", async () => { await p.getByRole("button", { name: /Dot shape/ }).click(); await p.getByRole("option", { name: "Square" }).click(); });
-  await step("colour", async () => { await p.click("button[aria-label=blue]"); });
+  await step("color", async () => { await p.click("button[aria-label=blue]"); });
+  ok((await p.getByText("Colour").count()) === 0, `${tag} Colour was renamed to Color`);
+  ok((await p.getByText("Color", { exact: true }).count()) + (await p.getByText("Color (fixed palette)", { exact: true }).count()) >= 1, `${tag} Color label`);
+  await step("size", async () => { await p.getByRole("slider", { name: "Size" }).focus(); for (let i = 0; i < 10; i++) await p.keyboard.press("ArrowRight"); });
   await step("speed", async () => { await p.getByRole("slider", { name: "Speed" }).focus(); for (let i = 0; i < 12; i++) await p.keyboard.press("ArrowRight"); });
   await step("glow off", async () => { await p.getByRole("switch", { name: /Glow/ }).click({ force: true }); });
   await step("example", async () => { await p.getByRole("button", { name: /Example/ }).click(); await p.getByRole("option", { name: "Aventador" }).click(); });
+
+  // playback + loop (no freezeAt, so the preview actually moves)
+  await p.goto(base + "builder?example=loader:heartbeat", { waitUntil: "networkidle" });
+  await p.waitForTimeout(1200);
+  ok(await p.getByRole("button", { name: "Pause" }).isVisible(), `${tag} play/pause control`);
+  ok(await p.getByRole("slider", { name: "Seek" }).isVisible(), `${tag} seek bar`);
+  ok(await p.getByRole("switch", { name: "Loop" }).isVisible(), `${tag} loop toggle`);
+  await p.getByRole("button", { name: "Pause" }).click();
+  await p.waitForTimeout(400);
+  const paused = await shot();
+  await p.waitForTimeout(700);
+  ok((await shot()) === paused, `${tag} paused preview holds still`);
+  await p.getByRole("slider", { name: "Seek" }).focus();
+  for (let i = 0; i < 16; i++) await p.keyboard.press("ArrowRight");
+  await p.waitForTimeout(400);
+  ok((await shot()) !== paused, `${tag} seek changes the frame`);
+
+  // Display text on Marquee (rebake can take a few seconds)
+  await p.getByRole("button", { name: /Example/ }).click();
+  await p.getByRole("option", { name: "Marquee" }).click();
+  await p.waitForTimeout(3500);
+  ok(await p.getByTestId("display-text").isVisible(), `${tag} Display text field on Marquee`);
+  const beforeText = await shot();
+  const input = p.getByLabel("Display text");
+  await input.fill("HELLO WORLD");
+  // wait up to ~8s for the debounced rebake to change the preview
+  let changed = false;
+  for (let i = 0; i < 16; i++) {
+    await p.waitForTimeout(500);
+    if ((await shot()) !== beforeText) { changed = true; break; }
+  }
+  ok(changed, `${tag} Display text updates the live preview`);
   await b.close();
 }
 
@@ -138,8 +213,8 @@ async function match(eng) {
       return { id: r.dataset.example, d: +(s / (a.length / 4)).toFixed(2) };
     }));
     // clock: the old canvas was drawn at mount, the new one ticks — a changed second differs by design
-    const bad = res.filter((r) => r.d > (r.id === "more:clock" ? 14 : 10));
-    ok(res.length === 14 && bad.length === 0, `[${eng}] looks like v2.55 (mean abs diff/255 per example < 10) ${q}`, res.map((r) => `${r.id.split(":")[1]}=${r.d}`).join(" "));
+    const bad = res.filter((r) => r.d > (r.id === "more:clock" ? 14 : r.id === "loader:fireworks" ? 28 : 10));
+    ok(res.length === ORDER.length && bad.length === 0, `[${eng}] looks like v2.55 (mean abs diff/255 per example < 10) ${q}`, res.map((r) => `${r.id.split(":")[1]}=${r.d}`).join(" "));
   }
   await b.close();
 }
@@ -163,12 +238,27 @@ const play = (url, env, label) => {
 (async () => {
   if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) await builder(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "gallery") { for (const eng of ["chromium", "webkit"]) await gallery(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "play") {
+    play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
+    play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");
+    play(base + "?ids=all", { VPS: "iphone,desktop,desktop-xl" }, "all 78 old examples (scale), top");
+    play(base + "?ids=all", { SCROLL: "2000", VPS: "iphone,desktop,desktop-xl" }, "all 78, scrolled 2000px");
+    play(base + "?ids=all", { SCROLL: "9000", VPS: "iphone,desktop,desktop-xl" }, "all 78, scrolled 9000px");
+    play(base + "?renderer=2d", { VPS: "iphone,desktop" }, "Canvas2D fallback (no WebGL2)");
+    console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0);
+  }
   for (const eng of ["chromium", "webkit"]) await gallery(eng);
   for (const eng of ["chromium", "webkit"]) await builder(eng);
   for (const eng of ["chromium", "webkit"]) await match(eng);
   await classic();
-  play(base, {}, "Peter's 14, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
-  play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "Peter's 14, scrolled 1200px");
+  {
+    const fs = require("fs");
+    const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8");
+    ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip");
+  }
+  play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
+  play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");
   play(base + "?ids=all", { VPS: "iphone,desktop,desktop-xl" }, "all 78 old examples (scale), top");
   play(base + "?ids=all", { SCROLL: "2000", VPS: "iphone,desktop,desktop-xl" }, "all 78, scrolled 2000px");
   play(base + "?ids=all", { SCROLL: "9000", VPS: "iphone,desktop,desktop-xl" }, "all 78, scrolled 9000px");

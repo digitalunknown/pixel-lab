@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { PauseCircle, Play } from "@untitledui/icons";
+import { Button } from "@/components/base/buttons/button";
+import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { FieldGroup, SliderField, SwitchField } from "@/components/pixel/fields";
 import { BAKE_COLORS, withPaletteColor } from "@/lib/pixel/catalog";
+import { DEFAULT_MARQUEE_TEXT } from "@/lib/pixel/pixel-font";
 import { clampConfig, viewCells } from "@/lib/pixel/presets";
 import { isColorLocked } from "@/lib/pixel/special";
+import { isClock, isMarquee } from "@/lib/pixel/text-arts";
 import type { DotShape } from "@/lib/pixel/types";
 import { cx } from "@/utils/cx";
 import { NEXT_IDS, nextExampleById, nextExamples } from "./examples";
-import { NextArt } from "./next-art";
+import { NextArt, type NextArtHandle } from "./next-art";
 
 const SHAPES: { id: DotShape; label: string }[] = [
     { id: "square", label: "Square" },
@@ -20,7 +25,7 @@ const SHAPES: { id: DotShape; label: string }[] = [
 ];
 const SWATCHES = Object.entries(BAKE_COLORS).map(([id, color]) => ({ id, color }));
 
-/** Minimal Builder for the ported examples: example, colour, dot shape, glow and speed, previewed on the shared renderer. */
+/** Minimal Builder for the ported examples: example, Color, size, display text, dot shape, glow, speed, and playback. */
 export function NextBuilder() {
     const [params, setParams] = useSearchParams();
     const examples = useMemo(() => nextExamples(""), []);
@@ -32,23 +37,44 @@ export function NextBuilder() {
     const [glowOn, setGlowOn] = useState(base.config.glowOn);
     const [glow, setGlow] = useState(base.config.glow);
     const [speed, setSpeed] = useState(1);
+    const [size, setSize] = useState(5);
+    const [text, setText] = useState(base.config.text ?? DEFAULT_MARQUEE_TEXT);
+    const [appliedText, setAppliedText] = useState(base.config.text ?? DEFAULT_MARQUEE_TEXT);
+    const [playing, setPlaying] = useState(true);
+    const [loop, setLoop] = useState(true);
+    const [seek, setSeek] = useState(0);
+    const artHandle = useRef<NextArtHandle | null>(null);
     useEffect(() => {
         setColor(null);
         setShape(base.config.dotShape);
         setGlowOn(base.config.glowOn);
         setGlow(base.config.glow);
         setSpeed(1);
+        setSize(5);
+        const t = base.config.text ?? DEFAULT_MARQUEE_TEXT;
+        setText(t);
+        setAppliedText(t);
+        setPlaying(true);
+        setLoop(true);
+        setSeek(0);
         setParams({ example: id }, { replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
+    useEffect(() => {
+        if (!isMarquee(base.config)) return;
+        const t = window.setTimeout(() => setAppliedText(text), 250);
+        return () => window.clearTimeout(t);
+    }, [text, base.config]);
     const locked = isColorLocked(base.config);
+    const liveClock = isClock(base.config);
     const config = useMemo(() => {
         let c = clampConfig({ ...base.config, dotShape: shape, glowOn, glow });
         if (color && !locked) c = withPaletteColor(c, color);
+        if (isMarquee(base.config)) c = { ...c, text: appliedText };
         return c;
-    }, [base, shape, glowOn, glow, color, locked]);
+    }, [base, shape, glowOn, glow, color, locked, appliedText]);
+    const period = Math.max(0.001, config.duration);
 
-    // preview at a 12px pitch, shrunk to fit the stage
     const stage = useRef<HTMLDivElement>(null);
     const [box, setBox] = useState({ w: 0, h: 0 });
     useEffect(() => {
@@ -59,23 +85,41 @@ export function NextBuilder() {
         read();
         return () => ro.disconnect();
     }, []);
-    const stageW = box.w;
-    // whole-pixel pitch between 8 and 24px that fills ~70% of the stage
     const vc = viewCells(config);
-    const pitch = Math.max(8, Math.min(24, Math.floor(Math.min((box.w * 0.7) / vc.cellsX, (Math.max(320, box.h) * 0.7) / vc.cellsY))));
-    const width = Math.max(16, Math.round(Math.min(vc.cellsX * pitch, stageW - 48)));
+    const wantW = vc.cellsX * size;
+    const wantH = vc.cellsY * size;
+    const fit = Math.min(1, box.w > 0 ? Math.max(16, box.w - 48) / wantW : 1, box.h > 0 ? Math.max(16, box.h - 48) / wantH : 1);
+    const width = Math.max(16, Math.round(wantW * Math.min(1, fit)));
+
+    useEffect(() => {
+        if (!playing || liveClock) return;
+        let raf = 0;
+        const tick = () => {
+            const t = artHandle.current?.time() ?? 0;
+            setSeek(t);
+            if (!loop && t >= period - 1e-3) setPlaying(false);
+            raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(raf);
+    }, [playing, loop, period, liveClock, id]);
+
+    const onSeek = (t: number) => {
+        setSeek(t);
+        artHandle.current?.setTime(t);
+    };
 
     return (
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row" data-testid="builder">
-            <div ref={stage} className="flex min-h-80 flex-1 items-center justify-center bg-primary p-6" data-testid="stage">
-                {stageW > 0 && <NextArt config={config} width={width} speed={speed} testId="builder-preview" />}
+            <div ref={stage} className="flex min-h-80 flex-1 items-center justify-center overflow-auto bg-primary p-6" data-testid="stage">
+                {box.w > 0 && <NextArt config={config} width={width} speed={speed} playing={liveClock || playing} loop={loop} handleRef={artHandle} testId="builder-preview" />}
             </div>
             <aside className="flex w-full shrink-0 flex-col gap-4 border-t border-secondary p-5 lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l" data-testid="controls">
                 <Select size="sm" variant="pill" label="Example" items={examples.map((e) => ({ id: e.id, label: e.name }))} selectedKey={id} onSelectionChange={(k) => setId(String(k))}>
                     {(item) => <Select.Item {...item} />}
                 </Select>
                 <div className="flex flex-col gap-1.5" data-testid="pick-color">
-                    <span className="text-sm font-medium text-secondary">Colour{locked ? " (fixed palette)" : ""}</span>
+                    <span className="text-sm font-medium text-secondary">Color{locked ? " (fixed palette)" : ""}</span>
                     <div className="flex gap-2">
                         {SWATCHES.map((s) => {
                             const on = !locked && (color ?? base.config.colors[0]).toLowerCase() === s.color;
@@ -94,14 +138,35 @@ export function NextBuilder() {
                         })}
                     </div>
                 </div>
+                {isMarquee(base.config) && <div data-testid="display-text"><Input size="sm" label="Display text" value={text} onChange={setText} /></div>}
                 <Select size="sm" variant="pill" label="Dot shape" items={SHAPES} selectedKey={shape} onSelectionChange={(k) => setShape(k as DotShape)}>
                     {(item) => <Select.Item {...item} />}
                 </Select>
                 <FieldGroup>
+                    <SliderField label="Size" value={size} min={2} max={24} step={1} onChange={setSize} format={(v) => `${Math.round(v)}px`} />
                     <SwitchField label="Glow" value={glowOn} onChange={setGlowOn} />
                     {glowOn && <SliderField label="Glow intensity" value={glow} min={0.05} max={1.5} step={0.05} onChange={setGlow} format={(v) => `${Math.round(v * 100)}%`} />}
                     <SliderField label="Speed" value={speed} min={0.25} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />
                 </FieldGroup>
+                {!liveClock && (
+                    <FieldGroup>
+                        <div className="flex items-center gap-2" data-testid="playback">
+                            <Button size="sm" color="secondary" aria-label={playing ? "Pause" : "Play"} iconLeading={playing ? PauseCircle : Play} onPress={() => setPlaying((p) => !p)} />
+                            <div className="min-w-0 flex-1">
+                                <SliderField
+                                    label="Seek"
+                                    value={Math.min(period, seek)}
+                                    min={0}
+                                    max={period}
+                                    step={period / 200}
+                                    onChange={onSeek}
+                                    format={(v) => `${v.toFixed(2)}s`}
+                                />
+                            </div>
+                        </div>
+                        <SwitchField label="Loop" value={loop} onChange={setLoop} />
+                    </FieldGroup>
+                )}
                 <p className="text-xs text-tertiary">Export, save and the full editor come back in a later pass.</p>
             </aside>
         </div>

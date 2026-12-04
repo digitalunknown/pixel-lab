@@ -1,22 +1,58 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import type { Config } from "@/lib/pixel/types";
 import { viewCells } from "@/lib/pixel/presets";
-import { canvasBox, renderer, type Card } from "./renderer";
+import { canvasBox, renderer, type Card, type CardOpts } from "./renderer";
+
+export type NextArtHandle = {
+    card: () => Card | null;
+    time: () => number;
+    setTime: (t: number) => void;
+};
 
 /** One dot-matrix drawn by the shared renderer. `width` is CSS px; height follows the art's aspect. */
-export function NextArt({ config, width, speed = 1, freezeAt, className, testId }: { config: Config; width: number; speed?: number; freezeAt?: number; className?: string; testId?: string }) {
+export function NextArt({
+    config,
+    width,
+    speed = 1,
+    playing = true,
+    loop = true,
+    freezeAt,
+    className,
+    testId,
+    handleRef,
+}: {
+    config: Config;
+    width: number;
+    speed?: number;
+    playing?: boolean;
+    loop?: boolean;
+    freezeAt?: number;
+    className?: string;
+    testId?: string;
+    handleRef?: MutableRefObject<NextArtHandle | null>;
+}) {
     const ref = useRef<HTMLCanvasElement>(null);
     const card = useRef<Card | null>(null);
     const cells = viewCells(config);
     const height = Math.max(1, Math.round(width * (cells.cellsY / Math.max(1, cells.cellsX))));
     const freeze = typeof location !== "undefined" ? new URLSearchParams(location.search).get("t") : null;
-    const opts = { speed, freezeAt: freezeAt ?? (freeze != null ? Number(freeze) : null) };
+    const opts: CardOpts = { speed, playing, loop, freezeAt: freezeAt ?? (freeze != null ? Number(freeze) : null) };
 
     useEffect(() => {
         const r = renderer();
         card.current = r.add(ref.current!, config, opts);
         r.setSize(card.current, width, height);
+        if (handleRef) {
+            handleRef.current = {
+                card: () => card.current,
+                time: () => (card.current ? r.timeOf(card.current) : 0),
+                setTime: (t) => {
+                    if (card.current) r.setTime(card.current, t);
+                },
+            };
+        }
         return () => {
+            if (handleRef) handleRef.current = null;
             if (card.current) r.remove(card.current);
             card.current = null;
         };
@@ -25,7 +61,7 @@ export function NextArt({ config, width, speed = 1, freezeAt, className, testId 
     useEffect(() => {
         if (card.current) renderer().update(card.current, config, opts);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [config, speed]);
+    }, [config, speed, playing, loop]);
     useEffect(() => {
         if (card.current) renderer().setSize(card.current, width, height);
     }, [width, height]);
