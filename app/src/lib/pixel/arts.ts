@@ -921,6 +921,12 @@ const loaderPrims: Record<string, { label: string; prim: (g: G) => Prim; mask?: 
         params: [],
         mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
     },
+    subway: {
+        label: "Subway",
+        prim: () => ({}),
+        params: [],
+        mask: (c: Config) => new Array<boolean>(c.cols * c.rows).fill(true),
+    },
 
 };
 

@@ -4,8 +4,8 @@ const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 const launch = require("./next-launch.cjs");
 const base = process.argv[2] || "http://127.0.0.1:4300/";
-const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador", "more:pacman", "more:marquee", "more:ufo", "more:battery-full", "more:battery-low"];
-const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee", "UFO", "Battery full", "Battery low"];
+const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:sparkle", "loader:heartbeat", "loader:equalizer", "loader:wave", "loader:breathe", "loader:rain", "loader:type", "loader:fireworks", "loader:pond", "loader:aventador", "more:pacman", "more:marquee", "more:subway", "more:ufo", "more:battery-full", "more:battery-low"];
+const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee", "Subway", "UFO", "Battery full", "Battery low"];
 let fails = 0;
 const ok = (c, name, extra = "") => { console.log(`${c ? "PASS" : "FAIL"} ${name}${extra ? "  " + extra : ""}`); if (!c) fails++; };
 
@@ -28,6 +28,17 @@ function checkV313() {
     ok(false, "v3.0.13 default checks", String((e && e.stdout) || (e && e.stderr) || e));
   }
 }
+
+function checkV314() {
+  const { execSync } = require("child_process");
+  try {
+    const out = execSync("npx esbuild tools/check-v314-entry.ts --bundle --platform=node --format=cjs --outfile=/tmp/check-v314.cjs && node /tmp/check-v314.cjs", { cwd: __dirname + "/..", encoding: "utf8" });
+    ok(true, "v3.0.14 Subway: 33x7, two cars, empty-to-empty loop", (out || "").trim().split("\n").pop());
+  } catch (e) {
+    ok(false, "v3.0.14 subway checks", String((e && e.stdout) || (e && e.stderr) || e));
+  }
+}
+
 
 function checkV306() {
   const { execSync } = require("child_process");
@@ -52,7 +63,7 @@ async function gallery(eng) {
     await p.waitForTimeout(2000);
     const tag = `[${eng} ${vp.n}]`;
     const cards = await p.$$eval("[data-testid=gallery-card]", (cs) => cs.map((c) => ({ id: c.dataset.example, name: c.querySelector("[data-testid=gallery-card-title]").textContent })));
-    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly the ported examples, in order (Peter's 14 plus Pac-Man, Marquee, UFO, Battery full and Battery low)`, cards.map((c) => c.name).join(", "));
+    ok(JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(ORDER), `${tag} exactly the ported examples, in order (Peter's 14 plus Pac-Man, Marquee, Subway, UFO, Battery full and Battery low)`, cards.map((c) => c.name).join(", "));
     ok(JSON.stringify(cards.map((c) => c.name)) === JSON.stringify(NAMES), `${tag} card names`);
     const typo = await p.$eval("[data-testid=gallery-card-title]", (e) => { const s = getComputedStyle(e); return { w: s.fontWeight, color: s.color }; });
     ok(typo.w === "400", `${tag} titles are regular weight`, typo.w);
@@ -245,6 +256,8 @@ async function builder(eng) {
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Battery full`);
   await pick("Battery low");
   ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Battery low`);
+  await pick("Subway");
+  ok((await p.getByTestId("pick-color").count()) === 0, `${tag} Color is hidden for Subway`);
   await pick("UFO");
   const offSw = () => p.getByRole("switch", { name: "Off pixels" });
   ok(await offSw().isVisible(), `${tag} Off pixels is shown for UFO`);
@@ -454,10 +467,17 @@ async function builderPhone(eng) {
 
 async function match(eng) {
   const b = await launch(eng);
-  const p = await b.newPage({ viewport: { width: 520, height: 1400 }, deviceScaleFactor: 2 });
+  const p = await b.newPage({ viewport: { width: 520, height: 2600 }, deviceScaleFactor: 2 });
   for (const q of ["t=0.5", "t=1.3", "t=1.3&renderer=2d"]) {
     await p.goto(`${base}compare?${q}`, { waitUntil: "networkidle" });
-    await p.waitForTimeout(1500);
+    await p.waitForFunction(() => {
+      const R = window.__pixelNext;
+      if (!R) return false;
+      const rows = document.querySelectorAll("[data-testid=compare-row]");
+      const cards = [...R.cards];
+      return rows.length > 0 && cards.length >= rows.length && cards.every((c) => c.baked);
+    }, { timeout: 30000 });
+    await p.waitForTimeout(300);
     const res = await p.evaluate(() => [...document.querySelectorAll("[data-testid=compare-row]")].map((r) => {
       const A = r.querySelector("[data-testid=old] canvas"), C = r.querySelector("[data-testid=new] canvas");
       const aw = Math.round(A.getBoundingClientRect().width * devicePixelRatio), ah = Math.round(A.getBoundingClientRect().height * devicePixelRatio);
@@ -494,7 +514,7 @@ const play = (url, env, label) => {
 (async () => {
   if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) { await builder(eng); await builderPhone(eng); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "gallery") { for (const eng of ["chromium", "webkit"]) await gallery(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
-  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); checkV306(); checkV307(); checkV313(); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); checkV306(); checkV307(); checkV313(); checkV314(); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "play") {
     play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
     play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");
@@ -515,6 +535,7 @@ const play = (url, env, label) => {
     checkV306();
     checkV307();
     checkV313();
+    checkV314();
   }
   play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
   play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");

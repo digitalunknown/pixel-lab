@@ -2,7 +2,7 @@ import type { Config, Easing } from "./types";
 import { hash } from "./rand";
 import { GRADIENT_PRESETS } from "./gradients";
 import { darkenHex, haloDots, mixHex, sampleCurve } from "./halo";
-import { BATTERY_CASE, BATTERY_GREEN, BATTERY_GREEN_HOT, BATTERY_RED, BATTERY_RED_HOT, UFO_BEAM, UFO_BLUE, UFO_DOME, UFO_HULL, UFO_LIME, UFO_MAGENTA, UFO_WINDOW, type SpecialDot } from "./special";
+import { BATTERY_CASE, BATTERY_GREEN, BATTERY_GREEN_HOT, BATTERY_RED, BATTERY_RED_HOT, SUBWAY_COUPLER, SUBWAY_DOOR, SUBWAY_FRAME, SUBWAY_HIGH, SUBWAY_LIGHT, SUBWAY_LOW, SUBWAY_MID, SUBWAY_NOSE, SUBWAY_ROOF, SUBWAY_STRIPE, SUBWAY_TAIL, SUBWAY_WHEEL, SUBWAY_WINDOW, UFO_BEAM, UFO_BLUE, UFO_DOME, UFO_HULL, UFO_LIME, UFO_MAGENTA, UFO_WINDOW, type SpecialDot } from "./special";
 
 export const isWeather = (c: Pick<Config, "art" | "rhythm">) => c.art === "weather" && c.rhythm === "weather";
 export const isPlasma = (c: Pick<Config, "art" | "rhythm">) => c.art === "plasma" && c.rhythm === "plasma";
@@ -783,3 +783,112 @@ function batteryDots(cfg: Config, easing: Easing, kind: "full" | "low"): Special
 
 export const batteryFullDots = (cfg: Config, easing: Easing) => batteryDots(cfg, easing, "full");
 export const batteryLowDots = (cfg: Config, easing: Easing) => batteryDots(cfg, easing, "low");
+
+// ---------- Subway: 33×7 two-car NYC train, empty → pass-by → empty (t402u) ----------
+
+export const SUBWAY_CAR_W = 15;
+export const SUBWAY_GAP = 1;
+export const SUBWAY_TRAIN_W = SUBWAY_CAR_W * 2 + SUBWAY_GAP;
+export const SUBWAY_HOLD = 0.06;
+
+/** Leftmost sprite column in grid space. Fully off-screen at both ends of the loop. */
+export function subwayTrainLeft(t: number, cols: number): number {
+    const W = SUBWAY_TRAIN_W;
+    let u = t % 1;
+    if (u < 0) u += 1;
+    if (u <= SUBWAY_HOLD || u >= 1 - 1e-12) return -W;
+    if (u >= 1 - SUBWAY_HOLD) return cols;
+    const s = (u - SUBWAY_HOLD) / (1 - 2 * SUBWAY_HOLD);
+    return -W + s * (cols + W);
+}
+
+const DOORS = [3, 8, 12];
+const TRUCKS = [2, 3, 7, 8, 11, 12];
+
+/** Sprite pixel at (sx, sy). sx 0 is the trailing taillight, sx 30 is the lead nose. */
+export function subwayPixel(sx: number, sy: number): string | null {
+    if (sy < 0 || sy > 6) return null;
+    if (sx === SUBWAY_CAR_W) {
+        // Coupler gap: a short bar on the belly only, so the stripe stays broken.
+        if (sy === 5) return SUBWAY_COUPLER;
+        return null;
+    }
+    let rel: number;
+    let role: "trail" | "lead";
+    if (sx >= 0 && sx < SUBWAY_CAR_W) {
+        rel = sx;
+        role = "trail";
+    } else if (sx > SUBWAY_CAR_W && sx < SUBWAY_TRAIN_W) {
+        rel = sx - (SUBWAY_CAR_W + SUBWAY_GAP);
+        role = "lead";
+    } else {
+        return null;
+    }
+
+    const isDoor = DOORS.includes(rel);
+    const isEndRear = role === "trail" && rel === 0;
+    const isEndNose = role === "lead" && rel === SUBWAY_CAR_W - 1;
+    const isEnd = isEndRear || isEndNose;
+    const isCab = (role === "lead" && rel === SUBWAY_CAR_W - 2) || (role === "trail" && rel === 1);
+
+    if (sy === 6) return TRUCKS.includes(rel) && !isEnd ? SUBWAY_WHEEL : null;
+
+    if (isEndNose) {
+        if (sy === 0) return null; // slight front taper
+        if (sy === 1) return SUBWAY_STRIPE; // route bullet on the nose
+        if (sy === 2 || sy === 3) return SUBWAY_LIGHT;
+        return SUBWAY_NOSE;
+    }
+    if (isEndRear) {
+        if (sy === 0) return null;
+        if (sy === 2 || sy === 3) return SUBWAY_TAIL;
+        return SUBWAY_NOSE;
+    }
+
+    if (sy === 0) return SUBWAY_ROOF;
+    if (isDoor) {
+        if (sy === 2 || sy === 3) return SUBWAY_FRAME; // door glass slit
+        return SUBWAY_DOOR;
+    }
+    if (sy === 1) return SUBWAY_HIGH;
+    if (sy === 2 || sy === 3) return isCab ? SUBWAY_FRAME : SUBWAY_WINDOW;
+    if (sy === 4) return SUBWAY_STRIPE;
+    if (sy === 5) return SUBWAY_LOW;
+    return SUBWAY_MID;
+}
+
+function subwayCoverage(gx: number, gy: number, t: number, cols: number, fill: string): number {
+    const left = subwayTrainLeft(t, cols);
+    const sx = gx - left;
+    let o = 0;
+    const a = Math.floor(sx - 1);
+    const b = Math.ceil(sx + 1);
+    for (let s = a; s <= b; s++) {
+        if (subwayPixel(s, gy) !== fill) continue;
+        const d = Math.abs(s - sx);
+        const cov = d <= 0.5 ? 1 : d < 1 ? (1 - d) / 0.5 : 0;
+        if (cov > o) o = cov;
+    }
+    return o;
+}
+
+const SUBWAY_FILLS = [
+    SUBWAY_ROOF, SUBWAY_HIGH, SUBWAY_MID, SUBWAY_LOW, SUBWAY_DOOR, SUBWAY_FRAME,
+    SUBWAY_WINDOW, SUBWAY_STRIPE, SUBWAY_NOSE, SUBWAY_LIGHT, SUBWAY_TAIL,
+    SUBWAY_COUPLER, SUBWAY_WHEEL,
+];
+
+export function subwayDots(cfg: Config, easing: Easing): SpecialDot[] {
+    const { cols, rows } = cfg;
+    const dots: SpecialDot[] = [];
+    for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+            for (const fill of SUBWAY_FILLS) {
+                const stops = sampleCurve((t) => subwayCoverage(gx, gy, t, cols, fill), easing, 144);
+                if (!stops.some((st) => st.o > 0.04)) continue;
+                dots.push({ gx, gy, fill, overlay: false, p: 0, stops });
+            }
+        }
+    }
+    return dots;
+}

@@ -85,12 +85,34 @@ export const isBatteryFull = (c: Pick<Config, "art" | "rhythm">) => c.art === "b
 export const isBatteryLow = (c: Pick<Config, "art" | "rhythm">) => c.art === "battery-low" && c.rhythm === "battery-low";
 export const isBattery = (c: Pick<Config, "art" | "rhythm">) => isBatteryFull(c) || isBatteryLow(c);
 
-export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c) || isUfo(c) || isBattery(c) || (c.art === "globe" && c.rhythm === "globe");
+/** Brushed stainless NYC subway (R142/R160-ish), locked on the Subway preset. */
+export const SUBWAY_ROOF = "#5a5f66";
+export const SUBWAY_HIGH = "#c8ccd4";
+export const SUBWAY_MID = "#8d939c";
+export const SUBWAY_LOW = "#5c626a";
+export const SUBWAY_DOOR = "#747a82";
+export const SUBWAY_FRAME = "#2a2c30";
+export const SUBWAY_WINDOW = "#f0e2b8";
+export const SUBWAY_STRIPE = "#ee352e";
+export const SUBWAY_NOSE = "#4a4e54";
+export const SUBWAY_LIGHT = "#fff6d0";
+export const SUBWAY_TAIL = "#a01c28";
+export const SUBWAY_COUPLER = "#6a6e74";
+export const SUBWAY_WHEEL = "#1a1a1c";
+export const SUBWAY_OFF = "#16161a";
+export const SUBWAY_COLOR_STATE = {
+    colors: [SUBWAY_HIGH, SUBWAY_WINDOW, SUBWAY_STRIPE],
+    colorOff: SUBWAY_OFF,
+    colorMap: "grid" as const,
+};
+export const isSubway = (c: Pick<Config, "art" | "rhythm">) => c.art === "subway" && c.rhythm === "subway";
+
+export const isColorLocked = (c: Pick<Config, "art" | "rhythm">) => isPacman(c) || isUsFlag(c) || isRocket(c) || isFlame(c) || isUfo(c) || isBattery(c) || isSubway(c) || (c.art === "globe" && c.rhythm === "globe");
 export const lockedColorState = (c: Pick<Config, "art" | "rhythm">) =>
-    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : isUfo(c) ? UFO_COLOR_STATE : isBatteryFull(c) ? BATTERY_FULL_COLOR_STATE : isBatteryLow(c) ? BATTERY_LOW_COLOR_STATE : (c.art === "globe" && c.rhythm === "globe") ? EARTH_COLOR_STATE : null;
+    isPacman(c) ? PACMAN_COLOR_STATE : isUsFlag(c) ? FLAG_COLOR_STATE : isRocket(c) ? ROCKET_COLOR_STATE : isFlame(c) ? FLAME_COLOR_STATE : isUfo(c) ? UFO_COLOR_STATE : isBatteryFull(c) ? BATTERY_FULL_COLOR_STATE : isBatteryLow(c) ? BATTERY_LOW_COLOR_STATE : isSubway(c) ? SUBWAY_COLOR_STATE : (c.art === "globe" && c.rhythm === "globe") ? EARTH_COLOR_STATE : null;
 
 export const isChoreographed = (c: Pick<Config, "rhythm">) =>
-    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar" || c.rhythm === "weather" || c.rhythm === "plasma" || c.rhythm === "lava" || c.rhythm === "think" || c.rhythm === "upload" || c.rhythm === "globe" || c.rhythm === "ufo" || c.rhythm === "battery-full" || c.rhythm === "battery-low";
+    c.rhythm === "fireworks" || c.rhythm === "pacman" || c.rhythm === "pond" || c.rhythm === "usflag" || c.rhythm === "flame" || c.rhythm === "rocket" || c.rhythm === "marquee" || c.rhythm === "clock" || c.rhythm === "sonar" || c.rhythm === "weather" || c.rhythm === "plasma" || c.rhythm === "lava" || c.rhythm === "think" || c.rhythm === "upload" || c.rhythm === "globe" || c.rhythm === "ufo" || c.rhythm === "battery-full" || c.rhythm === "battery-low" || c.rhythm === "subway";
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
