@@ -168,6 +168,15 @@ async function builder(eng) {
   ok(await p.getByRole("button", { name: "Pause" }).isVisible(), `${tag} play/pause control`);
   ok(await p.getByRole("slider", { name: "Seek" }).isVisible(), `${tag} seek bar`);
   ok(await p.getByRole("switch", { name: "Loop" }).isVisible(), `${tag} loop toggle`);
+  const pos = await p.evaluate(() => {
+    const preview = document.querySelector("[data-testid=preview]");
+    const stage = document.querySelector("[data-testid=stage]");
+    const playback = document.querySelector("[data-testid=playback]");
+    const controls = document.querySelector("[data-testid=controls]");
+    const pr = preview.getBoundingClientRect(), sr = stage.getBoundingClientRect(), br = playback.getBoundingClientRect();
+    return { inPreview: preview.contains(playback), inControls: controls.contains(playback), belowStage: br.top >= sr.bottom - 2, atBottom: Math.abs(br.bottom - pr.bottom) <= 2 };
+  });
+  ok(pos.inPreview && !pos.inControls && pos.belowStage && pos.atBottom, `${tag} transport sits at the bottom of the preview`, JSON.stringify(pos));
   await p.getByRole("button", { name: "Pause" }).click();
   await p.waitForTimeout(400);
   const paused = await shot();
@@ -193,6 +202,32 @@ async function builder(eng) {
     if ((await shot()) !== beforeText) { changed = true; break; }
   }
   ok(changed, `${tag} Display text updates the live preview`);
+  await b.close();
+}
+
+
+async function builderPhone(eng) {
+  const b = await launch(eng);
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: eng === "chromium" ? true : undefined });
+  const p = await ctx.newPage();
+  const tag = `[${eng} builder-iphone]`;
+  await p.goto(base + "builder?example=loader:heartbeat", { waitUntil: "networkidle" });
+  await p.waitForTimeout(1200);
+  ok(await p.getByRole("button", { name: "Pause" }).isVisible(), `${tag} play/pause control`);
+  ok(await p.getByRole("slider", { name: "Seek" }).isVisible(), `${tag} seek bar`);
+  ok(await p.getByRole("switch", { name: "Loop" }).isVisible(), `${tag} loop toggle`);
+  const pos = await p.evaluate(() => {
+    const preview = document.querySelector("[data-testid=preview]");
+    const stage = document.querySelector("[data-testid=stage]");
+    const playback = document.querySelector("[data-testid=playback]");
+    const controls = document.querySelector("[data-testid=controls]");
+    const pr = preview.getBoundingClientRect(), sr = stage.getBoundingClientRect(), br = playback.getBoundingClientRect();
+    const play = document.querySelector("[data-testid=playback] button");
+    const hit = play ? play.getBoundingClientRect().height : 0;
+    return { inPreview: preview.contains(playback), inControls: controls.contains(playback), belowStage: br.top >= sr.bottom - 2, atBottom: Math.abs(br.bottom - pr.bottom) <= 2, hit, playY: play ? play.getBoundingClientRect().top : -1, stageBottom: sr.bottom };
+  });
+  ok(pos.inPreview && !pos.inControls && pos.belowStage && pos.atBottom, `${tag} transport sits at the bottom of the preview`, JSON.stringify(pos));
+  ok(pos.hit >= 44, `${tag} play button >=44px hit target`, String(pos.hit));
   await b.close();
 }
 
@@ -236,7 +271,7 @@ const play = (url, env, label) => {
 };
 
 (async () => {
-  if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) await builder(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) { await builder(eng); await builderPhone(eng); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "gallery") { for (const eng of ["chromium", "webkit"]) await gallery(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "play") {
@@ -249,7 +284,7 @@ const play = (url, env, label) => {
     console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0);
   }
   for (const eng of ["chromium", "webkit"]) await gallery(eng);
-  for (const eng of ["chromium", "webkit"]) await builder(eng);
+  for (const eng of ["chromium", "webkit"]) { await builder(eng); await builderPhone(eng); }
   for (const eng of ["chromium", "webkit"]) await match(eng);
   await classic();
   {

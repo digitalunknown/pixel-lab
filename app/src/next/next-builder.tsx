@@ -111,8 +111,36 @@ export function NextBuilder() {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row" data-testid="builder">
-            <div ref={stage} className="flex min-h-80 flex-1 items-center justify-center overflow-auto bg-primary p-6" data-testid="stage">
-                {box.w > 0 && <NextArt config={config} width={width} speed={speed} playing={liveClock || playing} loop={loop} handleRef={artHandle} testId="builder-preview" />}
+            <div className="flex min-h-80 flex-1 flex-col bg-primary" data-testid="preview">
+                <div ref={stage} className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6" data-testid="stage">
+                    {box.w > 0 && <NextArt config={config} width={width} speed={speed} playing={liveClock || playing} loop={loop} handleRef={artHandle} testId="builder-preview" />}
+                </div>
+                {!liveClock && (
+                    <div className="flex shrink-0 items-center gap-2 border-t border-secondary px-4 py-3 sm:gap-3 sm:px-5" data-testid="playback">
+                        <Button
+                            size="sm"
+                            color="secondary"
+                            aria-label={playing ? "Pause" : "Play"}
+                            iconLeading={playing ? PauseCircle : Play}
+                            onPress={() => setPlaying((p) => !p)}
+                            className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+                        />
+                        <div className="min-w-0 flex-1">
+                            <SliderField
+                                label="Seek"
+                                value={Math.min(period, seek)}
+                                min={0}
+                                max={period}
+                                step={period / 200}
+                                onChange={onSeek}
+                                format={(v) => `${v.toFixed(2)}s`}
+                            />
+                        </div>
+                        <div className="w-28 shrink-0 sm:w-32">
+                            <SwitchField label="Loop" value={loop} onChange={setLoop} />
+                        </div>
+                    </div>
+                )}
             </div>
             <aside className="flex w-full shrink-0 flex-col gap-4 border-t border-secondary p-5 lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l" data-testid="controls">
                 <Select size="sm" variant="pill" label="Example" items={examples.map((e) => ({ id: e.id, label: e.name }))} selectedKey={id} onSelectionChange={(k) => setId(String(k))}>
@@ -148,25 +176,6 @@ export function NextBuilder() {
                     {glowOn && <SliderField label="Glow intensity" value={glow} min={0.05} max={1.5} step={0.05} onChange={setGlow} format={(v) => `${Math.round(v * 100)}%`} />}
                     <SliderField label="Speed" value={speed} min={0.25} max={3} step={0.05} onChange={setSpeed} format={(v) => `${v.toFixed(2)}×`} />
                 </FieldGroup>
-                {!liveClock && (
-                    <FieldGroup>
-                        <div className="flex items-center gap-2" data-testid="playback">
-                            <Button size="sm" color="secondary" aria-label={playing ? "Pause" : "Play"} iconLeading={playing ? PauseCircle : Play} onPress={() => setPlaying((p) => !p)} />
-                            <div className="min-w-0 flex-1">
-                                <SliderField
-                                    label="Seek"
-                                    value={Math.min(period, seek)}
-                                    min={0}
-                                    max={period}
-                                    step={period / 200}
-                                    onChange={onSeek}
-                                    format={(v) => `${v.toFixed(2)}s`}
-                                />
-                            </div>
-                        </div>
-                        <SwitchField label="Loop" value={loop} onChange={setLoop} />
-                    </FieldGroup>
-                )}
                 <p className="text-xs text-tertiary">Export, save and the full editor come back in a later pass.</p>
             </aside>
         </div>
