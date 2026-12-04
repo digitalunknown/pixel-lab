@@ -28,6 +28,11 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.6 — 9×9 Ripple, clock-style Marquee, smaller color swatches (Peter t382u–t384u)
+- Ripple (`loader:pond`) moves from 17×17 to the same 9×9 grid as Rocket and Breathe. Rings still expand from the centre as Euclidean circles, using the inscribed radius, and fade before the mid-sides so the motif does not read as a square. Colour (blue) and glow are unchanged.
+- Marquee uses the Local time 3×5 clock font: 3-dot-wide letters, 5-tall glyphs, and the same 7-row height as the clock (33 columns so the opening phrase fits). A matching 3-wide alphabet, digits and basic punctuation cover the Display text field. The right-to-left scroll is unchanged.
+- Builder color swatches are smaller (20px faces). On the phone the hit target stays 44px via padding around the face.
+
 ## v3.0.5 — Off pixels toggle in the Builder (Peter t381u)
 - The Builder has an "Off pixels" switch that shows or hides the dim unlit background-grid dots. It defaults to each example's current look (on for Rocket, UFO, Flag, and the others that already showed a grid; off for Sparkle, Heartbeat, and the others that already hid it). Turning it off makes unlit cells fully transparent, so only lit dots and glow remain.
 - The control is hidden when an example has no off cells to show, even if the switch is forced on.

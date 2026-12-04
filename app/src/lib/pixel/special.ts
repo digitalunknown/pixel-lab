@@ -192,7 +192,12 @@ export function pacmanDots(cfg: Config, easing: Easing): SpecialDot[] {
  * radius (min of the half-axes), not the corner distance.
  */
 export function pondStops(r: number, rMax: number, dropY: number | null, cy: number, easing: Easing): Stop[] {
-    const rLim = Math.max(1, rMax - 0.4);
+    // Fade before the mid-sides of the inscribed circle so rings do not flatten into a square.
+    // On 9x9, rMax is 4; an ~0.8-cell margin leaves the outer mid-sides dark.
+    const margin = Math.min(1.15, Math.max(0.55, rMax * 0.2));
+    const rLim = Math.max(1, rMax - margin);
+    // Slightly tighter band on small grids so two rings do not fill the disc like a blob.
+    const half = rMax <= 5 ? 0.9 : 1.2;
     const oAt = (t: number) => {
         let o = 0;
         if (dropY != null && t < 0.18) {
@@ -200,17 +205,16 @@ export function pondStops(r: number, rMax: number, dropY: number | null, cy: num
             o = Math.max(o, Math.max(0, 1 - Math.abs(y - dropY) / 0.9));
         }
         if (r < 0.7) o = Math.max(o, pulse(t, 0.18, 0.035, 0.11));
-        const starts = [0.2, 0.38, 0.56];
-        const travel = 0.34;
+        const starts = [0.2, 0.42, 0.64];
+        const travel = 0.28;
         for (const t0 of starts) {
             const u = (t - t0) / travel;
             if (u <= 0 || u >= 1.12) continue;
             const R = u * rLim;
             const dist = Math.abs(r - R);
-            // ~2-cell Euclidean band so mid-side and diagonal cells share the ring.
-            const half = 1.2;
+            // Euclidean band so mid-side and diagonal cells share the ring (a circle, not a diamond).
             const w = dist >= half ? 0 : (1 - dist / half) * (1 - dist / half);
-            const fade = 1 - 0.2 * Math.min(1, R / Math.max(1e-6, rLim));
+            const fade = 1 - 0.35 * Math.min(1, R / Math.max(1e-6, rLim));
             o = Math.max(o, w * fade);
         }
         if (t >= 0.88) return 0;

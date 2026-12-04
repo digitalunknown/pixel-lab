@@ -281,7 +281,7 @@ export function NextBuilder() {
                 {!locked && (
                     <div className="flex flex-col gap-1.5" data-testid="pick-color">
                         <span className="text-sm font-medium text-secondary">Color</span>
-                        <div className="flex gap-2">
+                        <div className="flex gap-0 sm:gap-1.5" data-testid="color-swatches">
                             {SWATCHES.map((s) => {
                                 const on = (color ?? base.config.colors[0]).toLowerCase() === s.color;
                                 return (
@@ -291,9 +291,14 @@ export function NextBuilder() {
                                         aria-label={s.id}
                                         aria-pressed={on}
                                         onClick={() => setColor(s.color)}
-                                        className={cx("size-11 rounded-full ring-offset-2 ring-offset-bg-primary outline-hidden focus-visible:ring-2 focus-visible:ring-brand sm:size-8", on && "ring-2 ring-white")}
-                                        style={{ background: s.color }}
-                                    />
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center p-0 outline-hidden focus-visible:ring-2 focus-visible:ring-brand sm:h-5 sm:w-5"
+                                    >
+                                        <span
+                                            data-swatch-face
+                                            className={cx("size-5 rounded-full ring-offset-2 ring-offset-bg-primary sm:size-5", on && "ring-2 ring-white")}
+                                            style={{ background: s.color }}
+                                        />
+                                    </button>
                                 );
                             })}
                         </div>

@@ -1,4 +1,4 @@
-import { FONT_H, clockCellOn, marqueeTape } from "./pixel-font";
+import { CLOCK_H, FONT_H, clockCellOn, marqueeTape } from "./pixel-font";
 import type { Config, Easing, Stop } from "./types";
 import type { SpecialDot } from "./special";
 
@@ -24,16 +24,16 @@ function tapeStops(bits: boolean[]): Stop[] {
 }
 
 /**
- * Wide departures-board ticker: the 5×7 text loops right-to-left.
+ * Wide departures-board ticker: the 3×5 clock-style text loops right-to-left.
  * One compact curve per font row; each column is a phase delay, so exports stay small.
  */
 export function marqueeDots(cfg: Config, _easing: Easing): SpecialDot[] {
     const { cols, rows } = cfg;
     const tape = marqueeTape(cfg.text ?? "");
-    const oy = Math.floor((rows - FONT_H) / 2);
+    const oy = Math.floor((rows - CLOCK_H) / 2);
     const fill = cfg.colors[0] ?? "#ffd000";
     const out: SpecialDot[] = [];
-    for (let row = 0; row < FONT_H; row++) {
+    for (let row = 0; row < CLOCK_H; row++) {
         const gy = oy + row;
         if (gy < 0 || gy >= rows) continue;
         const bits: boolean[] = [];
@@ -82,9 +82,9 @@ export function clockGroupOn(cfg: Config, gx: number, gy: number, date: Date = n
 /** Live sample: column `gx` shows tape[gx + floor(phase * period)], scrolling left as phase increases. */
 export function marqueeCellOn(cfg: Config, gx: number, gy: number, phase: number): boolean {
     const tape = marqueeTape(cfg.text ?? "");
-    const oy = Math.floor((cfg.rows - FONT_H) / 2);
+    const oy = Math.floor((cfg.rows - CLOCK_H) / 2);
     const row = gy - oy;
-    if (row < 0 || row >= FONT_H) return false;
+    if (row < 0 || row >= CLOCK_H) return false;
     const u = ((phase % 1) + 1) % 1;
     const shift = Math.floor(u * tape.period) % tape.period;
     return tape.on(gx + shift, row);

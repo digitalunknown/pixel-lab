@@ -8,6 +8,17 @@ const ORDER = ["more:rocket", "more:usflag", "more:clock", "more:lava", "loader:
 const NAMES = ["Rocket", "US Flag", "Local time", "Lava lamp", "Sparkle", "Heartbeat", "Equalizer", "Wave", "Breathe", "Rain", "Typewriter", "Fireworks", "Ripple", "Aventador", "Pac-Man", "Marquee", "UFO"];
 let fails = 0;
 const ok = (c, name, extra = "") => { console.log(`${c ? "PASS" : "FAIL"} ${name}${extra ? "  " + extra : ""}`); if (!c) fails++; };
+
+function checkV306() {
+  const { execSync } = require("child_process");
+  try {
+    const out = execSync("npx esbuild tools/check-v306-entry.ts --bundle --platform=node --format=cjs --outfile=/tmp/check-v306.cjs && node /tmp/check-v306.cjs", { cwd: __dirname + "/..", encoding: "utf8" });
+    console.log(out.trim());
+    ok(out.includes("PASS"), "Ripple is 9x9 and circular; Marquee is 33x7 in the 3x5 clock font");
+  } catch (e) {
+    ok(false, "Ripple/Marquee v3.0.6 checks", String((e && e.stdout) || (e && e.stderr) || e));
+  }
+}
 const md5 = (b) => crypto.createHash("md5").update(b).digest("hex");
 
 async function gallery(eng) {
@@ -172,6 +183,15 @@ async function builder(eng) {
   await step("color", async () => { await p.click("button[aria-label=blue]"); });
   ok((await p.getByText("Colour").count()) === 0, `${tag} Colour was renamed to Color`);
   ok((await p.getByText("Color", { exact: true }).count()) >= 1, `${tag} Color label`);
+  const swatch = await p.evaluate(() => {
+    const btn = document.querySelector("[data-testid=pick-color] button[aria-label]");
+    const face = btn?.querySelector("[data-swatch-face]");
+    const br = btn ? btn.getBoundingClientRect() : { width: 0, height: 0 };
+    const fr = face ? face.getBoundingClientRect() : { width: 0, height: 0 };
+    return { hitW: br.width, hitH: br.height, faceW: fr.width, faceH: fr.height, n: document.querySelectorAll("[data-testid=pick-color] button[aria-label]").length };
+  });
+  ok(swatch.n >= 4 && swatch.faceW <= 22 && swatch.faceH <= 22, `${tag} color swatches are compact (face <=20–22px)`, JSON.stringify(swatch));
+  ok(swatch.hitW <= 24 && swatch.hitH <= 24, `${tag} desktop swatch hit matches the small face`, JSON.stringify(swatch));
   ok((await p.getByText("Color (fixed palette)").count()) === 0, `${tag} no disabled Color (fixed palette) label`);
   ok((await p.getByText(/Export, save/i).count()) === 0, `${tag} no export placeholder`);
   await step("size", async () => { await p.getByRole("slider", { name: "Size" }).focus(); for (let i = 0; i < 10; i++) await p.keyboard.press("ArrowRight"); });
@@ -382,6 +402,17 @@ async function builderPhone(eng) {
   });
   ok(playFace.faceW >= 28 && playFace.faceW <= 32 && playFace.faceH >= 28 && playFace.faceH <= 32, `${tag} play/pause face is a compact 28–32px`, JSON.stringify(playFace));
   ok(playFace.glyphW >= 12 && playFace.glyphW <= 14.5 && playFace.glyphH >= 12 && playFace.glyphH <= 14.5, `${tag} play/pause glyph is 12–14px`, JSON.stringify(playFace));
+  await p.goto(base + "builder?example=loader:heartbeat", { waitUntil: "networkidle" });
+  await p.waitForTimeout(800);
+  const swatch = await p.evaluate(() => {
+    const btn = document.querySelector("[data-testid=pick-color] button[aria-label]");
+    const face = btn?.querySelector("[data-swatch-face]");
+    const br = btn ? btn.getBoundingClientRect() : { width: 0, height: 0 };
+    const fr = face ? face.getBoundingClientRect() : { width: 0, height: 0 };
+    return { hitW: br.width, hitH: br.height, faceW: fr.width, faceH: fr.height };
+  });
+  ok(swatch.hitW >= 44 && swatch.hitH >= 44, `${tag} color swatch hit target is >=44px on the phone`, JSON.stringify(swatch));
+  ok(swatch.faceW <= 22 && swatch.faceH <= 22, `${tag} color swatch face stays compact on the phone`, JSON.stringify(swatch));
   await b.close();
 }
 
@@ -427,7 +458,7 @@ const play = (url, env, label) => {
 (async () => {
   if (process.env.ONLY === "builder") { for (const eng of ["chromium", "webkit"]) { await builder(eng); await builderPhone(eng); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "gallery") { for (const eng of ["chromium", "webkit"]) await gallery(eng); console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
-  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
+  if (process.env.ONLY === "match") { for (const eng of ["chromium", "webkit"]) await match(eng); await classic(); { const fs = require("fs"); const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8"); ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip"); checkV306(); } console.log(fails ? `FAILED ${fails}` : "ALL PASSED"); process.exit(fails ? 1 : 0); }
   if (process.env.ONLY === "play") {
     play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
     play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");
@@ -445,6 +476,7 @@ const play = (url, env, label) => {
     const fs = require("fs");
     const arts = fs.readFileSync(__dirname + "/../app/src/lib/pixel/arts.ts", "utf8");
     ok(arts.includes(".###########") && arts.includes(".#...#...#.."), "Aventador motif is 12 wide and includes the rightmost chevron tip");
+    checkV306();
   }
   play(base, {}, "ported examples, top, iPhone/iPhone reduced-motion/iPad/1440/2560, Chromium+WebKit");
   play(base, { SCROLL: "1200", VPS: "iphone,iphone-reduced,ipad,desktop" }, "ported examples, scrolled 1200px");

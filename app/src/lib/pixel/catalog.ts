@@ -105,7 +105,7 @@ const BAKES: Record<string, Bake> = {
     "loader:dna": { cols: 7, rows: 15, color: BAKE_COLORS.blue, duration: 2.1, showOff: false },
     "loader:triangle": { grid: 9, color: BAKE_COLORS.red, duration: 1.45, stillPhase: 0, showOff: false },
     "loader:fireworks": { cols: 11, rows: 15, color: BAKE_COLORS.yellow, duration: 2.4, stillPhase: 0.48, showOff: false },
-    "loader:pond": { grid: 17, color: BAKE_COLORS.blue, duration: 2.8, stillPhase: 0.42, showOff: false, floor: 0 },
+    "loader:pond": { grid: 9, color: BAKE_COLORS.blue, duration: 2.8, stillPhase: 0.42, showOff: false, floor: 0 },
     "loader:aventador": { cols: 16, rows: 9, color: BAKE_COLORS.red, duration: 2, showOff: false },
     "loader:globe": { grid: 9, color: BAKE_COLORS.white, duration: 2.8, showOff: false },
 
@@ -155,7 +155,7 @@ const BAKES: Record<string, Bake> = {
     "pattern:diamonds": { grid: 15, color: BAKE_COLORS.lime, duration: 2.4 },
     "pattern:rings": { grid: 9, color: BAKE_COLORS.blue, duration: 3 },
     "pattern:crosshatch": { grid: 15, color: BAKE_COLORS.yellow, duration: 2.2 },
-    "more:marquee": { cols: 43, rows: 9, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
+    "more:marquee": { cols: 33, rows: 7, color: BAKE_COLORS.yellow, duration: 16, showOff: true },
     "more:clock": { cols: 29, rows: 7, color: BAKE_COLORS.lime, duration: 2, showOff: true },
     "more:weather": { grid: 9, color: BAKE_COLORS.yellow, duration: 9, stillPhase: 0.08, showOff: false },
     "more:plasma": { grid: 9, duration: 2.4, stillPhase: 0.2, showOff: false, floor: 0, colors: [...PULSE_PALETTE.colors], colorOff: PULSE_PALETTE.colorOff, colorMap: "grid" },
