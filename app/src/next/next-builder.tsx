@@ -45,7 +45,7 @@ function formatSeekTime(s: number) {
     return `${m}:${sec.toFixed(1).padStart(4, "0")}`;
 }
 
-/** Video-style seek bar: a thin muted track, a filled played portion that wraps to 0 when looping (no reverse tween), a small thumb, and a time readout. */
+/** Video-style seek bar: a 4px rounded muted track and fill that wraps to 0 when looping (no reverse tween), a thumb scaled to the track, and a time readout. */
 function SeekBar({ value, max, onChange, loop = false }: { value: number; max: number; onChange: (t: number) => void; loop?: boolean }) {
     const barRef = useRef<HTMLDivElement>(null);
     const dragging = useRef(false);
@@ -117,19 +117,19 @@ function SeekBar({ value, max, onChange, loop = false }: { value: number; max: n
                     }
                 }}
             >
-                <span aria-hidden className="pointer-events-none absolute inset-x-0 h-px rounded-full bg-fg-quaternary/20" />
+                <span aria-hidden data-seek-track className="pointer-events-none absolute inset-x-0 h-1 rounded-full bg-fg-quaternary/20" />
                 <span
                     aria-hidden
                     data-seek-fill
-                    className="pointer-events-none absolute left-0 h-px rounded-full bg-fg-quaternary/55"
+                    className="pointer-events-none absolute left-0 h-1 rounded-full bg-fg-quaternary/55"
                     style={{ width: `${pct}%`, transition: wrapped ? "none" : undefined }}
                 />
                 <span
                     aria-hidden
                     data-seek-thumb
                     className={cx(
-                        "pointer-events-none absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-quaternary transition-transform",
-                        active ? "scale-150" : "scale-0 group-hover:scale-125 group-focus-visible:scale-125",
+                        "pointer-events-none absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-quaternary transition-transform",
+                        active ? "scale-125" : "scale-0 group-hover:scale-100 group-focus-visible:scale-100",
                     )}
                     style={{ left: `${pct}%`, transition: wrapped ? "none" : undefined }}
                 />
@@ -233,14 +233,17 @@ export function NextBuilder() {
                 </div>
                 {!liveClock && (
                     <div className="flex shrink-0 items-center gap-3 px-4 py-3 sm:px-5" data-testid="playback">
-                        <Button
-                            size="sm"
-                            color="primary"
+                        <button
+                            type="button"
                             aria-label={playing ? "Pause" : "Play"}
-                            iconLeading={playing ? PauseIcon : PlayIcon}
-                            onPress={() => setPlaying((p) => !p)}
-                            className="min-h-11 min-w-11 shrink-0 bg-fg-primary shadow-none ring-0 before:hidden hover:bg-fg-primary *:data-icon:text-bg-primary sm:min-h-9 sm:min-w-9"
-                        />
+                            data-testid="play-toggle"
+                            onClick={() => setPlaying((p) => !p)}
+                            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center bg-transparent p-0 sm:h-8 sm:w-8"
+                        >
+                            <span data-play-face className="flex size-7 items-center justify-center rounded-full bg-fg-primary text-bg-primary sm:size-8">
+                                {playing ? <PauseIcon className="size-3.5" /> : <PlayIcon className="size-3.5" />}
+                            </span>
+                        </button>
                         <SeekBar value={seek} max={period} loop={loop} onChange={onSeek} />
                         <Button
                             size="sm"
@@ -260,8 +263,8 @@ export function NextBuilder() {
                                 });
                             }}
                             className={cx(
-                                "min-h-11 min-w-11 shrink-0 shadow-none ring-0 before:hidden sm:min-h-9 sm:min-w-9",
-                                loop ? "bg-secondary text-primary *:data-icon:text-primary" : "text-fg-quaternary hover:text-fg-quaternary_hover *:data-icon:text-fg-quaternary",
+                                "h-11 w-11 min-h-11 min-w-11 shrink-0 p-0 shadow-none ring-0 before:hidden sm:h-8 sm:w-8 sm:min-h-8 sm:min-w-8 *:data-icon:size-3.5",
+                                loop ? "bg-transparent text-primary *:data-icon:text-primary" : "bg-transparent text-fg-quaternary hover:text-fg-quaternary_hover *:data-icon:text-fg-quaternary",
                             )}
                         />
                     </div>

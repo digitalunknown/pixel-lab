@@ -228,7 +228,7 @@ async function builder(eng) {
   ok(chrome.loopPressed === "true", `${tag} loop is an aria-pressed icon toggle`, String(chrome.loopPressed));
   const subtle = await p.evaluate(() => {
     const fill = document.querySelector("[data-seek-fill]");
-    const track = fill && fill.previousElementSibling;
+    const track = document.querySelector("[data-seek-track]");
     const lum = (el) => {
       if (!el) return { lum: -1, a: 0, h: 0 };
       const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
@@ -240,7 +240,8 @@ async function builder(eng) {
   });
   ok(subtle.looping, `${tag} seek bar is marked looping when loop is on`);
   ok(subtle.fill.lum * Math.max(subtle.fill.a, 0.01) < 0.45 && subtle.fill.lum < 0.7, `${tag} seek fill is a muted gray, not a strong white`, JSON.stringify(subtle.fill));
-  ok(subtle.track.h <= 2, `${tag} seek track is thin`, String(subtle.track.h));
+  ok(Math.abs(subtle.track.h - 4) <= 0.6, `${tag} seek track is 4px tall`, String(subtle.track.h));
+  ok(Math.abs(subtle.fill.h - 4) <= 0.6, `${tag} seek fill is 4px tall`, String(subtle.fill.h));
   await p.waitForTimeout(1800);
   const cycle = await p.$eval("[data-testid=seek-time]", (e) => e.textContent || "");
   const toSec = (s) => { const p = s.trim().split(":"); return Number(p[0]) * 60 + Number(p[1]); };
@@ -257,6 +258,16 @@ async function builder(eng) {
   });
   ok(icons.fill && icons.fill !== "none" && (!icons.stroke || icons.stroke === "none" || icons.stroke === "rgba(0, 0, 0, 0)"), `${tag} play/pause icon is solid filled`, JSON.stringify(icons));
   ok(icons.borderTop === "0px" || icons.borderTop === "0", `${tag} no divider above the player`, icons.borderTop);
+  const playSize = await p.evaluate(() => {
+    const btn = document.querySelector("[data-testid=play-toggle], [data-testid=playback] button[aria-label=Pause], [data-testid=playback] button[aria-label=Play]");
+    const face = document.querySelector("[data-play-face]");
+    const glyph = face?.querySelector("svg") || btn?.querySelector("svg");
+    const br = (el) => el ? el.getBoundingClientRect() : { width: 0, height: 0 };
+    const b = br(btn), f = br(face), g = br(glyph);
+    return { hitW: b.width, hitH: b.height, faceW: f.width, faceH: f.height, glyphW: g.width, glyphH: g.height };
+  });
+  ok(playSize.faceW >= 28 && playSize.faceW <= 32 && playSize.faceH >= 28 && playSize.faceH <= 32, `${tag} play/pause face is a compact 28–32px`, JSON.stringify(playSize));
+  ok(playSize.glyphW >= 12 && playSize.glyphW <= 14.5 && playSize.glyphH >= 12 && playSize.glyphH <= 14.5, `${tag} play/pause glyph is 12–14px`, JSON.stringify(playSize));
   await p.getByRole("button", { name: "Pause" }).click();
   await p.waitForTimeout(400);
   const paused = await shot();
@@ -308,6 +319,15 @@ async function builderPhone(eng) {
   });
   ok(pos.inPreview && !pos.inControls && pos.belowStage && pos.atBottom, `${tag} transport sits at the bottom of the preview`, JSON.stringify(pos));
   ok(pos.hit >= 44, `${tag} play button >=44px hit target`, String(pos.hit));
+  const playFace = await p.evaluate(() => {
+    const face = document.querySelector("[data-play-face]");
+    const glyph = face?.querySelector("svg");
+    const fr = face ? face.getBoundingClientRect() : { width: 0, height: 0 };
+    const gr = glyph ? glyph.getBoundingClientRect() : { width: 0, height: 0 };
+    return { faceW: fr.width, faceH: fr.height, glyphW: gr.width, glyphH: gr.height };
+  });
+  ok(playFace.faceW >= 28 && playFace.faceW <= 32 && playFace.faceH >= 28 && playFace.faceH <= 32, `${tag} play/pause face is a compact 28–32px`, JSON.stringify(playFace));
+  ok(playFace.glyphW >= 12 && playFace.glyphW <= 14.5 && playFace.glyphH >= 12 && playFace.glyphH <= 14.5, `${tag} play/pause glyph is 12–14px`, JSON.stringify(playFace));
   await b.close();
 }
 

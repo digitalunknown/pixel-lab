@@ -28,6 +28,11 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.2 — Sharper UFO, compact play button, 4px seeker (Peter t375u–t377u)
+- UFO (`more:ufo`) keeps the 9×9 grid but is redrawn as a solid silhouette: a bright dome, a defined rim, and a solid saucer row, with no hover bob or partial-brightness smear. Glow is limited to a tight halo on the chasing rim lights. The tractor beam is a sparse center column, separated from the hull by an empty row, with cells fully on or off.
+- The Builder play/pause control is a compact 28–32px filled face with a 12–14px glyph. On the phone the hit target stays 44px via invisible padding around the face.
+- The seek track and fill are 4px tall and rounded; the thumb is scaled to match (10px).
+
 ## v3.0.1 — Filled play/pause, wider gallery, muted looping seeker, UFO (Peter t369u–t374u)
 - Play and pause glyphs are solid filled shapes (not stroke icons). The divider line above the Builder transport is removed.
 - Gallery max width is 1600px (was 72rem / 1152px) so the 3-column cards read larger on big screens. The Gallery/Builder toggle is centered in the header.
