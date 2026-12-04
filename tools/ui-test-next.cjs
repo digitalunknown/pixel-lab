@@ -24,7 +24,7 @@ function checkV306() {
   try {
     const out = execSync("npx esbuild tools/check-v306-entry.ts --bundle --platform=node --format=cjs --outfile=/tmp/check-v306.cjs && node /tmp/check-v306.cjs", { cwd: __dirname + "/..", encoding: "utf8" });
     console.log(out.trim());
-    ok(out.includes("PASS"), "Ripple is 9x9 and circular; Marquee is 33x7 in the 3x5 clock font");
+    ok(out.includes("PASS"), "Ripple is 9x9 and circular; Marquee is 33x7 in the 3x5 clock font; N is distinct from K");
   } catch (e) {
     ok(false, "Ripple/Marquee v3.0.6 checks", String((e && e.stdout) || (e && e.stderr) || e));
   }

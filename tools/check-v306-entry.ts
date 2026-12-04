@@ -1,6 +1,6 @@
 import { GALLERY_EXAMPLES } from "../app/src/lib/pixel/catalog";
 import { buildModel } from "../app/src/lib/pixel/model";
-import { CLOCK_H, CLOCK_W, layoutMarquee } from "../app/src/lib/pixel/pixel-font";
+import { CLOCK_H, CLOCK_W, layoutMarquee, CLOCK_GLYPHS } from "../app/src/lib/pixel/pixel-font";
 
 function occ(m: any, tNorm: number, d: any) {
     const stops = m.curves[d.ci] ?? m.stops ?? [];
@@ -100,4 +100,14 @@ if (A.cols !== CLOCK_W || laid.rows !== CLOCK_H) {
     console.error("FAIL glyph size", A, laid.rows, CLOCK_H);
     process.exit(1);
 }
-console.log("PASS ripple 9x9 circular, edges fade; marquee 33x7 3x5 font");
+// v3.0.11: N must carry the diagonal through, or it reads as a K (Peter t397u).
+const N = CLOCK_GLYPHS["N"], K = CLOCK_GLYPHS["K"];
+if (JSON.stringify(N) !== JSON.stringify([5, 6, 5, 3, 5])) {
+    console.error("FAIL N should be a 3x5 capital with a full diagonal, not a truncated K", N);
+    process.exit(1);
+}
+if (JSON.stringify(K) !== JSON.stringify([5, 6, 4, 6, 5])) {
+    console.error("FAIL K glyph changed unexpectedly", K);
+    process.exit(1);
+}
+console.log("PASS ripple 9x9 circular, edges fade; marquee 33x7 3x5 font; N distinct from K");
