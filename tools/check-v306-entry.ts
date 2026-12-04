@@ -100,14 +100,20 @@ if (A.cols !== CLOCK_W || laid.rows !== CLOCK_H) {
     console.error("FAIL glyph size", A, laid.rows, CLOCK_H);
     process.exit(1);
 }
-// v3.0.11: N must carry the diagonal through, or it reads as a K (Peter t397u).
+// v3.0.12: N is a full-height lowercase-n (bar across the top, both legs down). No diagonal (Peter t399u).
 const N = CLOCK_GLYPHS["N"], K = CLOCK_GLYPHS["K"];
-if (JSON.stringify(N) !== JSON.stringify([5, 6, 5, 3, 5])) {
-    console.error("FAIL N should be a 3x5 capital with a full diagonal, not a truncated K", N);
+if (JSON.stringify(N) !== JSON.stringify([7, 5, 5, 5, 5])) {
+    console.error("FAIL N should be ### / #.# / #.# / #.# / #.#", N);
     process.exit(1);
+}
+for (const [ch, g] of Object.entries(CLOCK_GLYPHS)) {
+    if (ch !== "N" && JSON.stringify(g) === JSON.stringify(N)) {
+        console.error("FAIL N duplicates another glyph", ch, g);
+        process.exit(1);
+    }
 }
 if (JSON.stringify(K) !== JSON.stringify([5, 6, 4, 6, 5])) {
     console.error("FAIL K glyph changed unexpectedly", K);
     process.exit(1);
 }
-console.log("PASS ripple 9x9 circular, edges fade; marquee 33x7 3x5 font; N distinct from K");
+console.log("PASS ripple 9x9 circular, edges fade; marquee 33x7 3x5 font; N is a full-height lowercase-n, distinct from K");

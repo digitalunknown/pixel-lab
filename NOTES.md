@@ -28,6 +28,9 @@
 - Tests/tools: `tools/ui-test-next.cjs` (order/names, webgl2, every visible card redraws, off-screen not drawn, keeps drawing while scrolling + fps, visibility pause, chrome rules, Builder controls change the preview, old-vs-new visual match <10/255 incl. 2D fallback, /classic intact, and pixel-diff check-playing-next for 14 + all 78 at iPhone/iPhone-reduced/iPad/1440/2560 Chromium+WebKit, scrolled), `tools/perf-next.cjs` (old vs new fps/main-thread), `tools/next-compare.cjs`, `tools/next-shot.cjs`, `tools/next-launch.cjs` (GPU=1 default: Chrome on SwiftShader with accelerated canvas, like a real GPU machine).
 - Known gaps: no Export / Save / Library / Remix-to-full-Builder yet; Builder has no grid/shape params; header logo still the old renderer; no real Mac/iPhone hardware test.
 
+## v3.0.12 — Marquee N is a full-height lowercase n (Peter t399u)
+- The Marquee stays all caps, but the 3×5 N is now a full bar across the top with both legs down (`### / #.# / #.# / #.# / #.#`), like a lowercase n at full letter height. The diagonal from v3.0.11 is gone. This shape does not collide with any other clock-font glyph (the closest are O/0, which close the bottom, and A, which has a crossbar).
+
 ## v3.0.11 — Marquee N no longer reads as a K (Peter t397u)
 - The 3×5 clock-font N used by Marquee was `#.# / ##. / #.# / #.# / #.#`, which shared its top with K and looked like a K missing the lower arm. It is now `#.# / ##. / #.# / .## / #.#`, so the diagonal runs through and N stays distinct from K, H, M and U. Lowercase input is still uppercased to this glyph. Other letters were checked and left alone.
 
